@@ -68,13 +68,7 @@ const AboutUs = ({ user }) => {
               Project Engineering Team
             </h2>
 
-            <div className="grid-3">
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '1rem' }}>Dhaval Solanki</div>
-                <div className="mono-num" style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  25CP 605
-                </div>
-              </div>
+            <div className="grid-2">
               <div>
                 <div style={{ fontWeight: 700, fontSize: '1rem' }}>Shivam Vanjara</div>
                 <div className="mono-num" style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
