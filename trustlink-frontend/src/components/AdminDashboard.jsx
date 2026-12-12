@@ -1,24 +1,32 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { 
-  ShieldCheck, Activity, Users, DollarSign, TrendingUp, AlertTriangle, 
-  CheckCircle, RefreshCw, Award, ArrowUpRight, Scale, Search, ShieldAlert
+import {
+  ShieldCheck,
+  Activity,
+  Users,
+  DollarSign,
+  TrendingUp,
+  AlertTriangle,
+  RefreshCw,
+  Award,
+  Scale,
+  Search,
+  X,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { API_BASE_URL } from '../apiConfig';
 
 const API_BASE = API_BASE_URL;
 
-const AdminDashboard = ({ user, socket }) => {
-  const [activeTab, setActiveTab] = useState('pnl'); // 'overview' | 'pnl' | 'decorum' | 'users'
+const AdminDashboard = () => {
+  const [activeTab, setActiveTab] = useState('pnl');
   const [metricsData, setMetricsData] = useState(null);
   const [bonds, setBonds] = useState([]);
   const [usersList, setUsersList] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  
-  // Breach resolution modal state
+
   const [selectedBond, setSelectedBond] = useState(null);
   const [actionType, setActionType] = useState('PENALIZE_SEEKER');
   const [penaltyAmount, setPenaltyAmount] = useState(1500);
@@ -26,28 +34,39 @@ const AdminDashboard = ({ user, socket }) => {
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [resolving, setResolving] = useState(false);
 
-  useEffect(() => {
-    fetchAdminData();
-  }, []);
-
-  const fetchAdminData = async () => {
+  const fetchAdminData = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const [metricsRes, bondsRes, usersRes] = await Promise.all([
         axios.get(`${API_BASE}/admin/metrics`),
         axios.get(`${API_BASE}/admin/bonds`),
-        axios.get(`${API_BASE}/admin/users`)
+        axios.get(`${API_BASE}/admin/users`),
       ]);
       setMetricsData(metricsRes.data);
       setBonds(bondsRes.data);
       setUsersList(usersRes.data);
     } catch (err) {
-      console.error("Admin data fetch error:", err);
-      toast.error("Failed to load admin operations data");
+      const msg = err.response?.data?.message || 'Failed to load admin operations data.';
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchAdminData();
+  }, [fetchAdminData]);
+
+  useEffect(() => {
+    if (!selectedBond) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setSelectedBond(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedBond]);
 
   const handleResolveBreach = async (e) => {
     e.preventDefault();
@@ -59,13 +78,14 @@ const AdminDashboard = ({ user, socket }) => {
         action: actionType,
         penaltyAmount,
         trustScorePenalty: trustPenalty,
-        resolutionNotes
+        resolutionNotes,
       });
-      toast.success(res.data.message);
+      toast.success(res.data.message || 'Breach resolution recorded.');
       setSelectedBond(null);
+      setResolutionNotes('');
       fetchAdminData();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to resolve breach");
+      toast.error(err.response?.data?.message || 'Failed to resolve breach.');
     } finally {
       setResolving(false);
     }
@@ -75,393 +95,547 @@ const AdminDashboard = ({ user, socket }) => {
     const newScore = Math.max(0, Math.min(100, currentScore + delta));
     try {
       await axios.patch(`${API_BASE}/admin/users/${userId}/trust-score`, { trustScore: newScore });
-      toast.success(`Trust Score updated to ${newScore}`);
-      setUsersList(prev => prev.map(u => u._id === userId ? { ...u, trustScore: newScore } : u));
+      toast.success(`Trust score updated to ${newScore}.`);
+      setUsersList((prev) =>
+        prev.map((u) => (u._id === userId ? { ...u, trustScore: newScore } : u))
+      );
     } catch (err) {
-      toast.error("Failed to update trust score");
+      toast.error(err.response?.data?.message || 'Failed to update trust score.');
     }
   };
 
-  const filteredUsers = usersList.filter(u => 
-    u.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    u.role?.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredUsers = usersList.filter(
+    (u) =>
+      u.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      u.role?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const m = metricsData?.metrics || {};
   const pnl = metricsData?.pnl || {};
 
   return (
-    <div style={{ padding: '30px', maxWidth: '1280px', margin: '0 auto' }}>
-      
-      {/* Top Protocol Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '35px' }}>
+    <div className="dashboard-content">
+      {/* Header */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          flexWrap: 'wrap',
+          gap: '16px',
+          marginBottom: '24px',
+        }}
+      >
         <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'rgba(59, 130, 246, 0.15)', border: '1px solid #3b82f6', padding: '6px 14px', borderRadius: '20px', fontSize: '0.8rem', color: '#60a5fa', fontWeight: 'bold', marginBottom: '10px' }}>
-            <ShieldCheck size={16} /> ORGANIZATION PROTOCOL CONTROL
-          </div>
-          <h1 style={{ fontFamily: 'Outfit', fontSize: '2.4rem', margin: 0, letterSpacing: '-0.04em' }}>
-            Operations & Financial Control Center
+          <span className="status-tag status-tag--teal" style={{ marginBottom: '10px' }}>
+            <ShieldCheck size={14} /> Operations Control
+          </span>
+          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: '0 0 6px', letterSpacing: '-0.02em' }}>
+            Financial Ledger and Breach Resolution
           </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', margin: '5px 0 0' }}>
-            Real-time Decorum Breach Management, Profit & Loss Ledger, and Platform Protocol Governance.
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', margin: 0 }}>
+            Inspect platform escrow volume, resolve contract disputes, and manage user trust scores.
           </p>
         </div>
-        <button 
-          onClick={fetchAdminData} 
-          className="action-btn"
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px' }}
-        >
-          <RefreshCw size={16} className={loading ? 'spin' : ''} /> Refresh Data
+
+        <button type="button" onClick={fetchAdminData} className="btn-primary btn-secondary" disabled={loading}>
+          <RefreshCw size={15} className={loading ? 'spin' : ''} />
+          {loading ? 'Refreshing...' : 'Refresh Data'}
         </button>
       </div>
 
-      {/* Admin Tab Selector */}
-      <div style={{ display: 'flex', gap: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-color)', borderRadius: '16px', padding: '6px', marginBottom: '35px' }}>
-        <button 
+      {/* Sub-Tabs */}
+      <div className="subtab-group" role="tablist" aria-label="Admin sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'pnl'}
+          className={`subtab-btn ${activeTab === 'pnl' ? 'active' : ''}`}
           onClick={() => setActiveTab('pnl')}
-          style={{ flex: 1, padding: '14px', borderRadius: '12px', border: 'none', background: activeTab === 'pnl' ? 'var(--accent-blue)' : 'transparent', color: activeTab === 'pnl' ? '#fff' : 'var(--text-secondary)', fontWeight: '700', cursor: 'pointer', transition: '0.3s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
         >
-          <DollarSign size={18} /> Profit & Loss Ledger
+          <DollarSign size={15} /> Profit and Loss
         </button>
-        <button 
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'decorum'}
+          className={`subtab-btn ${activeTab === 'decorum' ? 'active' : ''}`}
           onClick={() => setActiveTab('decorum')}
-          style={{ flex: 1, padding: '14px', borderRadius: '12px', border: 'none', background: activeTab === 'decorum' ? 'var(--accent-blue)' : 'transparent', color: activeTab === 'decorum' ? '#fff' : 'var(--text-secondary)', fontWeight: '700', cursor: 'pointer', transition: '0.3s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
         >
-          <Scale size={18} /> Decorum & Breach Desk {m.breachedBondsCount > 0 && <span style={{ background: '#ef4444', color: '#fff', fontSize: '0.75rem', padding: '2px 8px', borderRadius: '10px' }}>{m.breachedBondsCount}</span>}
+          <Scale size={15} /> Breach Desk
+          {m.breachedBondsCount > 0 && (
+            <span className="status-tag status-tag--danger mono-num">{m.breachedBondsCount}</span>
+          )}
         </button>
-        <button 
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'overview'}
+          className={`subtab-btn ${activeTab === 'overview' ? 'active' : ''}`}
           onClick={() => setActiveTab('overview')}
-          style={{ flex: 1, padding: '14px', borderRadius: '12px', border: 'none', background: activeTab === 'overview' ? 'var(--accent-blue)' : 'transparent', color: activeTab === 'overview' ? '#fff' : 'var(--text-secondary)', fontWeight: '700', cursor: 'pointer', transition: '0.3s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
         >
-          <Activity size={18} /> Protocol Operations
+          <Activity size={15} /> Operations Metrics
         </button>
-        <button 
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'users'}
+          className={`subtab-btn ${activeTab === 'users' ? 'active' : ''}`}
           onClick={() => setActiveTab('users')}
-          style={{ flex: 1, padding: '14px', borderRadius: '12px', border: 'none', background: activeTab === 'users' ? 'var(--accent-blue)' : 'transparent', color: activeTab === 'users' ? '#fff' : 'var(--text-secondary)', fontWeight: '700', cursor: 'pointer', transition: '0.3s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
         >
-          <Users size={18} /> User Directory
+          <Users size={15} /> User Directory
         </button>
       </div>
 
-      {/* TAB 1: PROFIT & LOSS (P&L) FINANCIAL LEDGER */}
-      {activeTab === 'pnl' && (
-        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-          
-          {/* Top 4 Financial Metric Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px', marginBottom: '35px' }}>
-            <div className="card" style={{ padding: '24px', background: 'linear-gradient(135deg, rgba(37,99,235,0.1), rgba(15,23,42,0.6))', border: '1px solid rgba(59,130,246,0.3)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#60a5fa' }}>
-                <span style={{ fontSize: '0.85rem', fontWeight: 'bold' }}>GROSS ESCROW VOLUME</span>
-                <DollarSign size={20} />
-              </div>
-              <h2 style={{ fontFamily: 'Outfit', fontSize: '2.2rem', margin: '15px 0 5px' }}>₹{(pnl.grossEscrowVolume || 0).toLocaleString()}</h2>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Total capital locked in labor bonds</span>
-            </div>
-
-            <div className="card" style={{ padding: '24px', background: 'linear-gradient(135deg, rgba(16,185,129,0.1), rgba(15,23,42,0.6))', border: '1px solid rgba(16,185,129,0.3)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#34d399' }}>
-                <span style={{ fontSize: '0.85rem', fontWeight: 'bold' }}>PROTOCOL FEES EARNED</span>
-                <TrendingUp size={20} />
-              </div>
-              <h2 style={{ fontFamily: 'Outfit', fontSize: '2.2rem', margin: '15px 0 5px', color: '#34d399' }}>₹{(pnl.totalProtocolFees || 0).toLocaleString()}</h2>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>5% Protocol commission fee</span>
-            </div>
-
-            <div className="card" style={{ padding: '24px', background: 'linear-gradient(135deg, rgba(239,68,68,0.1), rgba(15,23,42,0.6))', border: '1px solid rgba(239,68,68,0.3)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#f87171' }}>
-                <span style={{ fontSize: '0.85rem', fontWeight: 'bold' }}>SLASHED BREACH PENALTIES</span>
-                <AlertTriangle size={20} />
-              </div>
-              <h2 style={{ fontFamily: 'Outfit', fontSize: '2.2rem', margin: '15px 0 5px', color: '#f87171' }}>₹{(pnl.totalBreachRefunds || 0).toLocaleString()}</h2>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Penalties levied on contract breaches</span>
-            </div>
-
-            <div className="card" style={{ padding: '24px', background: 'linear-gradient(135deg, rgba(168,85,247,0.15), rgba(15,23,42,0.8))', border: '1px solid rgba(168,85,247,0.4)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#c084fc' }}>
-                <span style={{ fontSize: '0.85rem', fontWeight: 'bold' }}>NET PROTOCOL PROFIT</span>
-                <Award size={20} />
-              </div>
-              <h2 style={{ fontFamily: 'Outfit', fontSize: '2.2rem', margin: '15px 0 5px', color: '#c084fc' }}>₹{(pnl.netProfit || 0).toLocaleString()}</h2>
-              <span style={{ fontSize: '0.8rem', color: '#34d399' }}>▲ Positive Net Retained Margin</span>
-            </div>
+      {loadError && (
+        <div role="alert" className="callout-banner callout-banner--danger" style={{ marginBottom: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.9rem' }}>
+            <AlertTriangle size={18} />
+            <span>{loadError}</span>
           </div>
-
-          {/* Profit & Loss Breakdown Table */}
-          <div className="card" style={{ padding: '30px' }}>
-            <h3 style={{ fontFamily: 'Outfit', fontSize: '1.4rem', margin: '0 0 20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <DollarSign color="var(--accent-blue)" /> Financial Profit & Loss Statement (P&L)
-            </h3>
-            
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.95rem' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid var(--border-color)', textAlign: 'left', color: 'var(--text-secondary)' }}>
-                  <th style={{ padding: '12px' }}>FINANCIAL ITEM</th>
-                  <th style={{ padding: '12px' }}>DESCRIPTION</th>
-                  <th style={{ padding: '12px', textAlign: 'right' }}>AMOUNT (₹)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                  <td style={{ padding: '16px 12px', fontWeight: 'bold' }}>Gross Escrow Volume</td>
-                  <td style={{ color: 'var(--text-secondary)' }}>Total capital committed by Providers & Seekers</td>
-                  <td style={{ padding: '16px 12px', textAlign: 'right', fontWeight: 'bold' }}>₹{(pnl.grossEscrowVolume || 0).toLocaleString()}</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                  <td style={{ padding: '16px 12px', fontWeight: 'bold', color: '#34d399' }}>Protocol Service Revenue (5%)</td>
-                  <td style={{ color: 'var(--text-secondary)' }}>Commission fee on completed and resolved bonds</td>
-                  <td style={{ padding: '16px 12px', textAlign: 'right', color: '#34d399', fontWeight: 'bold' }}>+ ₹{(pnl.totalProtocolFees || 0).toLocaleString()}</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                  <td style={{ padding: '16px 12px', fontWeight: 'bold', color: '#f87171' }}>Breach Penalty Retained Share (20%)</td>
-                  <td style={{ color: 'var(--text-secondary)' }}>Protocol fee retained from decorum breach slashes</td>
-                  <td style={{ padding: '16px 12px', textAlign: 'right', color: '#f87171', fontWeight: 'bold' }}>+ ₹{Math.round((pnl.totalBreachRefunds || 0) * 0.2).toLocaleString()}</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                  <td style={{ padding: '16px 12px', fontWeight: 'bold', color: 'var(--text-secondary)' }}>Estimated Cloud & Gateway Expenses</td>
-                  <td style={{ color: 'var(--text-secondary)' }}>Operating overhead (Server, SMS, Gateway)</td>
-                  <td style={{ padding: '16px 12px', textAlign: 'right', color: 'var(--text-secondary)' }}>- ₹{(pnl.operatingExpenses || 0).toLocaleString()}</td>
-                </tr>
-                <tr style={{ background: 'rgba(59,130,246,0.08)' }}>
-                  <td style={{ padding: '18px 12px', fontWeight: 'bold', fontSize: '1.1rem', color: '#60a5fa' }}>NET OPERATING PROFIT</td>
-                  <td style={{ color: '#94a3b8' }}>Net Platform Retained Profit</td>
-                  <td style={{ padding: '18px 12px', textAlign: 'right', fontWeight: 'bold', fontSize: '1.2rem', color: '#34d399' }}>₹{(pnl.netProfit || 0).toLocaleString()}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </motion.div>
+          <button type="button" className="btn-primary btn-secondary btn-sm" onClick={fetchAdminData}>
+            Retry
+          </button>
+        </div>
       )}
 
-      {/* TAB 2: DECORUM & BREACH RESOLUTION DESK */}
-      {activeTab === 'decorum' && (
-        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-          <div className="card" style={{ padding: '30px', marginBottom: '30px' }}>
-            <h3 style={{ fontFamily: 'Outfit', fontSize: '1.4rem', margin: '0 0 10px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <Scale color="#f59e0b" /> Decorum & Contract Breach Resolution Desk
-            </h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '25px' }}>
-              Inspect disputed or breached labor bonds. Apply decorum penalties, slash escrow collateral, refund affected parties, and adjust trust scores.
-            </p>
+      {/* TAB 1: P&L LEDGER */}
+      {activeTab === 'pnl' && (
+        <div>
+          <div className="grid-kpi" style={{ marginBottom: '24px' }}>
+            <div className="surface-panel" style={{ padding: '20px', borderLeft: '4px solid var(--status-info)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)', marginBottom: '8px' }}>
+                <span style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase' }}>Gross Escrow Volume</span>
+                <DollarSign size={17} color="var(--status-info)" />
+              </div>
+              <div className="mono-num" style={{ fontSize: '1.75rem', fontWeight: 700, marginBottom: '4px' }}>
+                ₹{(pnl.grossEscrowVolume || 0).toLocaleString()}
+              </div>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Total capital committed to bonds</span>
+            </div>
 
-            <div style={{ display: 'grid', gap: '20px' }}>
-              {bonds.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>No active or disputed bonds found.</div>
-              ) : (
-                bonds.map(b => (
-                  <div 
-                    key={b._id} 
-                    style={{ 
-                      background: b.status === 'BREACHED' || b.status === 'DISPUTED' ? 'rgba(239, 68, 68, 0.08)' : 'rgba(255,255,255,0.02)',
-                      border: b.status === 'BREACHED' || b.status === 'DISPUTED' ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid var(--border-color)',
-                      borderRadius: '16px',
-                      padding: '20px'
+            <div className="surface-panel" style={{ padding: '20px', borderLeft: '4px solid var(--status-success)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)', marginBottom: '8px' }}>
+                <span style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase' }}>Protocol Fees Earned</span>
+                <TrendingUp size={17} color="var(--status-success)" />
+              </div>
+              <div className="mono-num" style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--status-success)', marginBottom: '4px' }}>
+                ₹{(pnl.totalProtocolFees || 0).toLocaleString()}
+              </div>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>5% service fee on settled bonds</span>
+            </div>
+
+            <div className="surface-panel" style={{ padding: '20px', borderLeft: '4px solid var(--status-danger)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)', marginBottom: '8px' }}>
+                <span style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase' }}>Breach Penalties</span>
+                <AlertTriangle size={17} color="var(--status-danger)" />
+              </div>
+              <div className="mono-num" style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--status-danger)', marginBottom: '4px' }}>
+                ₹{(pnl.totalBreachRefunds || 0).toLocaleString()}
+              </div>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Penalties levied on contract breaches</span>
+            </div>
+
+            <div className="surface-panel" style={{ padding: '20px', borderLeft: '4px solid var(--accent-primary)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)', marginBottom: '8px' }}>
+                <span style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase' }}>Net Protocol Profit</span>
+                <Award size={17} color="var(--accent-primary)" />
+              </div>
+              <div className="mono-num" style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--accent-primary)', marginBottom: '4px' }}>
+                ₹{(pnl.netProfit || 0).toLocaleString()}
+              </div>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Fees and penalty share minus overhead</span>
+            </div>
+          </div>
+
+          <div className="surface-panel" style={{ padding: '24px' }}>
+            <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <DollarSign size={18} color="var(--accent-primary)" /> Profit and Loss Statement
+            </h2>
+
+            <div className="table-wrap">
+              <table className="ledger-table">
+                <thead>
+                  <tr>
+                    <th>Line Item</th>
+                    <th>Description</th>
+                    <th style={{ textAlign: 'right' }}>Amount (INR)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style={{ fontWeight: 600 }}>Gross Escrow Volume</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>Total capital committed by Providers and Seekers</td>
+                    <td className="mono-num" style={{ textAlign: 'right', fontWeight: 600 }}>
+                      ₹{(pnl.grossEscrowVolume || 0).toLocaleString()}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style={{ fontWeight: 600, color: 'var(--status-success)' }}>Protocol Service Revenue (5%)</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>Commission on completed and resolved bonds</td>
+                    <td className="mono-num" style={{ textAlign: 'right', color: 'var(--status-success)', fontWeight: 600 }}>
+                      + ₹{(pnl.totalProtocolFees || 0).toLocaleString()}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style={{ fontWeight: 600, color: 'var(--status-danger)' }}>Breach Penalty Retained Share (20%)</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>Platform fee retained from resolved breach slashes</td>
+                    <td className="mono-num" style={{ textAlign: 'right', color: 'var(--status-danger)', fontWeight: 600 }}>
+                      + ₹{Math.round((pnl.totalBreachRefunds || 0) * 0.2).toLocaleString()}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Estimated Cloud and Gateway Expenses</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>Infrastructure, email, and payment gateway overhead</td>
+                    <td className="mono-num" style={{ textAlign: 'right', color: 'var(--text-secondary)' }}>
+                      - ₹{(pnl.operatingExpenses || 0).toLocaleString()}
+                    </td>
+                  </tr>
+                  <tr style={{ background: 'var(--bg-surface-alt)' }}>
+                    <td style={{ fontWeight: 700, fontSize: '0.98rem' }}>Net Operating Profit</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>Retained platform operating margin</td>
+                    <td className="mono-num" style={{ textAlign: 'right', fontWeight: 700, fontSize: '1.05rem', color: 'var(--accent-primary)' }}>
+                      ₹{(pnl.netProfit || 0).toLocaleString()}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: BREACH RESOLUTION DESK */}
+      {activeTab === 'decorum' && (
+        <div className="surface-panel" style={{ padding: '24px' }}>
+          <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Scale size={18} color="var(--accent-primary)" /> Breach Resolution Desk
+          </h2>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: '0 0 20px' }}>
+            Inspect active, disputed, or breached bonds, adjust trust scores, and record settlement rulings.
+          </p>
+
+          {loading ? (
+            <div className="state-panel">
+              <RefreshCw size={22} className="spin" style={{ marginBottom: '10px', color: 'var(--accent-primary)' }} />
+              <p style={{ margin: 0, fontSize: '0.9rem' }}>Loading bond records...</p>
+            </div>
+          ) : bonds.length === 0 ? (
+            <div className="state-panel">
+              <p style={{ margin: 0, fontSize: '0.9rem' }}>No bonds found in the ledger.</p>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: '14px' }}>
+              {bonds.map((b) => {
+                const isAlert = b.status === 'BREACHED' || b.status === 'DISPUTED';
+                return (
+                  <div
+                    key={b._id}
+                    style={{
+                      background: isAlert ? 'var(--status-danger-bg)' : 'var(--bg-surface)',
+                      border: `1px solid ${isAlert ? 'var(--status-danger-border)' : 'var(--border-subtle)'}`,
+                      borderRadius: 'var(--radius-md)',
+                      padding: '18px 20px',
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '15px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
                       <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                          <span style={{ 
-                            background: b.status === 'ACTIVE' ? 'rgba(16,185,129,0.2)' : b.status === 'ADMIN_RESOLVED' ? 'rgba(59,130,246,0.2)' : 'rgba(239,68,68,0.2)',
-                            color: b.status === 'ACTIVE' ? '#34d399' : b.status === 'ADMIN_RESOLVED' ? '#60a5fa' : '#f87171',
-                            padding: '4px 12px', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 'bold' 
-                          }}>
-                            {b.status}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                          <span
+                            className={`status-tag ${
+                              b.status === 'ACTIVE'
+                                ? 'status-tag--success'
+                                : b.status === 'ADMIN_RESOLVED'
+                                ? 'status-tag--info'
+                                : 'status-tag--danger'
+                            }`}
+                          >
+                            {b.status.replace(/_/g, ' ')}
                           </span>
-                          <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Bond ID: {b._id}</span>
+                          <span className="mono-num" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                            ID: {b._id}
+                          </span>
                         </div>
-                        <h4 style={{ margin: '0 0 8px', fontSize: '1.1rem' }}>
-                          Seeker: {b.seekerId?.email || 'N/A'} ↔ Provider: {b.providerId?.email || 'N/A'}
-                        </h4>
-                        <div style={{ display: 'flex', gap: '20px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                          <span>Monthly Salary: ₹{b.monthlySalary?.toLocaleString()}</span>
-                          <span>Escrow Contribution: ₹{b.providerEscrowContribution?.toLocaleString()}</span>
+
+                        <h3 style={{ margin: '0 0 8px', fontSize: '1rem', fontWeight: 700 }}>
+                          Seeker: {b.seekerId?.email || 'N/A'} | Provider: {b.providerId?.email || 'N/A'}
+                        </h3>
+
+                        <div className="mono-num" style={{ display: 'flex', gap: '18px', flexWrap: 'wrap', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                          <span>Salary: ₹{b.monthlySalary?.toLocaleString()}</span>
+                          <span>Provider Escrow: ₹{b.providerEscrowContribution?.toLocaleString()}</span>
                           <span>Seeker Token: ₹{b.seekerInitialToken?.toLocaleString()}</span>
                         </div>
+
                         {b.adminResolution && (
-                          <div style={{ marginTop: '10px', fontSize: '0.85rem', color: '#60a5fa', background: 'rgba(59,130,246,0.1)', padding: '8px 12px', borderRadius: '8px' }}>
-                            ⚖️ Admin Resolution: {b.adminResolution}
+                          <div
+                            className="callout-banner callout-banner--info"
+                            style={{ marginTop: '10px', padding: '8px 12px', fontSize: '0.84rem' }}
+                          >
+                            Resolution Note: {b.adminResolution}
                           </div>
                         )}
                       </div>
 
-                      <div>
-                        <button 
-                          onClick={() => { setSelectedBond(b); setPenaltyAmount(Math.round((b.providerEscrowContribution || 3000) * 0.4)); }}
-                          className="action-btn"
-                          style={{ padding: '10px 18px', borderRadius: '10px', background: b.status === 'ADMIN_RESOLVED' ? 'rgba(255,255,255,0.05)' : 'var(--accent-blue)', color: '#fff' }}
-                        >
-                          {b.status === 'ADMIN_RESOLVED' ? 'Re-inspect Case' : 'Resolve Decorum Breach'}
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedBond(b);
+                          setPenaltyAmount(Math.round((b.providerEscrowContribution || 3000) * 0.4));
+                        }}
+                        className={`btn-primary btn-sm ${b.status === 'ADMIN_RESOLVED' ? 'btn-secondary' : ''}`}
+                      >
+                        {b.status === 'ADMIN_RESOLVED' ? 'Review Case' : 'Resolve Breach'}
+                      </button>
                     </div>
                   </div>
-                ))
-              )}
+                );
+              })}
             </div>
-          </div>
-        </motion.div>
+          )}
+        </div>
       )}
 
-      {/* TAB 3: PROTOCOL OPERATIONS & METRICS */}
+      {/* TAB 3: OPERATIONS METRICS */}
       {activeTab === 'overview' && (
-        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '35px' }}>
-            <div className="card" style={{ padding: '24px' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>TOTAL REGISTERED USERS</span>
-              <h2 style={{ fontFamily: 'Outfit', fontSize: '2.4rem', margin: '10px 0 0' }}>{m.totalUsers || 0}</h2>
-            </div>
-            <div className="card" style={{ padding: '24px' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>WORKER SEEKERS</span>
-              <h2 style={{ fontFamily: 'Outfit', fontSize: '2.4rem', margin: '10px 0 0', color: '#60a5fa' }}>{m.totalSeekers || 0}</h2>
-            </div>
-            <div className="card" style={{ padding: '24px' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>JOB PROVIDERS</span>
-              <h2 style={{ fontFamily: 'Outfit', fontSize: '2.4rem', margin: '10px 0 0', color: '#34d399' }}>{m.totalProviders || 0}</h2>
-            </div>
-            <div className="card" style={{ padding: '24px' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>ACTIVE LABOR BONDS</span>
-              <h2 style={{ fontFamily: 'Outfit', fontSize: '2.4rem', margin: '10px 0 0', color: '#c084fc' }}>{m.activeBonds || 0}</h2>
+        <div className="grid-kpi">
+          <div className="surface-panel" style={{ padding: '20px' }}>
+            <span style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
+              Registered Users
+            </span>
+            <div className="mono-num" style={{ fontSize: '2rem', fontWeight: 700, marginTop: '8px' }}>
+              {m.totalUsers || 0}
             </div>
           </div>
-        </motion.div>
+          <div className="surface-panel" style={{ padding: '20px' }}>
+            <span style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
+              Worker Seekers
+            </span>
+            <div className="mono-num" style={{ fontSize: '2rem', fontWeight: 700, marginTop: '8px', color: 'var(--status-info)' }}>
+              {m.totalSeekers || 0}
+            </div>
+          </div>
+          <div className="surface-panel" style={{ padding: '20px' }}>
+            <span style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
+              Job Providers
+            </span>
+            <div className="mono-num" style={{ fontSize: '2rem', fontWeight: 700, marginTop: '8px', color: 'var(--status-success)' }}>
+              {m.totalProviders || 0}
+            </div>
+          </div>
+          <div className="surface-panel" style={{ padding: '20px' }}>
+            <span style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
+              Active Bonds
+            </span>
+            <div className="mono-num" style={{ fontSize: '2rem', fontWeight: 700, marginTop: '8px', color: 'var(--accent-primary)' }}>
+              {m.activeBonds || 0}
+            </div>
+          </div>
+        </div>
       )}
 
-      {/* TAB 4: USER DIRECTORY & TRUST MANAGEMENT */}
+      {/* TAB 4: USER DIRECTORY */}
       {activeTab === 'users' && (
-        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-          <div className="card" style={{ padding: '30px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h3 style={{ fontFamily: 'Outfit', fontSize: '1.4rem', margin: 0 }}>
-                Platform Users & Decorum Score Directory
-              </h3>
-              <div style={{ position: 'relative', width: '280px' }}>
-                <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', opacity: 0.4 }} />
-                <input 
-                  type="text" 
-                  placeholder="Search user email..." 
-                  value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
-                  className="form-input"
-                  style={{ paddingLeft: '40px', paddingRight: '12px' }}
-                />
-              </div>
+        <div className="surface-panel" style={{ padding: '24px' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '14px',
+              marginBottom: '18px',
+            }}
+          >
+            <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0 }}>
+              User Directory and Trust Scores
+            </h2>
+            <div style={{ position: 'relative', width: '280px', maxWidth: '100%' }}>
+              <Search
+                size={15}
+                aria-hidden="true"
+                style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+              />
+              <input
+                type="text"
+                aria-label="Search users by email or role"
+                placeholder="Search email or role..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="form-input"
+                style={{ paddingLeft: '36px' }}
+              />
             </div>
+          </div>
 
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
+          <div className="table-wrap">
+            <table className="ledger-table">
               <thead>
-                <tr style={{ borderBottom: '1px solid var(--border-color)', textAlign: 'left', color: 'var(--text-secondary)' }}>
-                  <th style={{ padding: '12px' }}>EMAIL</th>
-                  <th style={{ padding: '12px' }}>ROLE</th>
-                  <th style={{ padding: '12px' }}>TRUST SCORE</th>
-                  <th style={{ padding: '12px', textAlign: 'right' }}>DECORUM CONTROLS</th>
+                <tr>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Trust Score</th>
+                  <th style={{ textAlign: 'right' }}>Adjust Score</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredUsers.map(u => (
-                  <tr key={u._id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <td style={{ padding: '14px 12px', fontWeight: 'bold' }}>{u.email}</td>
-                    <td style={{ padding: '14px 12px' }}>
-                      <span style={{ background: u.role === 'seeker' ? 'rgba(59,130,246,0.15)' : u.role === 'provider' ? 'rgba(16,185,129,0.15)' : 'rgba(168,85,247,0.15)', color: u.role === 'seeker' ? '#60a5fa' : u.role === 'provider' ? '#34d399' : '#c084fc', padding: '3px 10px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 'bold' }}>
-                        {u.role?.toUpperCase()}
-                      </span>
-                    </td>
-                    <td style={{ padding: '14px 12px' }}>
-                      <strong style={{ color: u.trustScore >= 70 ? '#34d399' : u.trustScore >= 40 ? '#f59e0b' : '#f87171' }}>
-                        {u.trustScore} / 100
-                      </strong>
-                    </td>
-                    <td style={{ padding: '14px 12px', textAlign: 'right' }}>
-                      <button 
-                        onClick={() => handleUpdateTrustScore(u._id, u.trustScore, 10)}
-                        style={{ padding: '6px 12px', marginRight: '6px', borderRadius: '8px', border: '1px solid #34d399', background: 'rgba(16,185,129,0.1)', color: '#34d399', cursor: 'pointer' }}
-                      >
-                        +10 Score
-                      </button>
-                      <button 
-                        onClick={() => handleUpdateTrustScore(u._id, u.trustScore, -15)}
-                        style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #f87171', background: 'rgba(239,68,68,0.1)', color: '#f87171', cursor: 'pointer' }}
-                      >
-                        -15 Penalize
-                      </button>
+                {filteredUsers.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: '28px' }}>
+                      No matching users found.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  filteredUsers.map((u) => (
+                    <tr key={u._id}>
+                      <td style={{ fontWeight: 600 }}>{u.email}</td>
+                      <td>
+                        <span
+                          className={`status-tag ${
+                            u.role === 'seeker'
+                              ? 'status-tag--info'
+                              : u.role === 'provider'
+                              ? 'status-tag--success'
+                              : 'status-tag--teal'
+                          }`}
+                        >
+                          {u.role}
+                        </span>
+                      </td>
+                      <td>
+                        <strong
+                          className="mono-num"
+                          style={{
+                            color:
+                              u.trustScore >= 70
+                                ? 'var(--status-success)'
+                                : u.trustScore >= 40
+                                ? 'var(--status-warning)'
+                                : 'var(--status-danger)',
+                          }}
+                        >
+                          {u.trustScore} / 100
+                        </strong>
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', gap: '8px' }}>
+                          <button
+                            type="button"
+                            className="btn-primary btn-secondary btn-sm"
+                            onClick={() => handleUpdateTrustScore(u._id, u.trustScore, 10)}
+                          >
+                            +10
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-primary btn-danger-outline btn-sm"
+                            onClick={() => handleUpdateTrustScore(u._id, u.trustScore, -15)}
+                          >
+                            -15
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
-        </motion.div>
+        </div>
       )}
 
       {/* RESOLVE BREACH MODAL */}
-      <AnimatePresence>
-        {selectedBond && (
-          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(5px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
-            <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} className="card" style={{ width: '100%', maxWidth: '500px', padding: '35px' }}>
-              <h3 style={{ fontFamily: 'Outfit', fontSize: '1.4rem', margin: '0 0 15px' }}>
-                ⚖️ Resolve Decorum & Contract Breach
+      {selectedBond && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="breach-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedBond(null);
+          }}
+        >
+          <div className="modal-panel" style={{ maxWidth: '480px', padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 id="breach-modal-title" style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>
+                Resolve Contract Breach
               </h3>
+              <button
+                type="button"
+                aria-label="Close resolution modal"
+                onClick={() => setSelectedBond(null)}
+                style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
 
-              <form onSubmit={handleResolveBreach}>
-                <div style={{ marginBottom: '15px' }}>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '6px' }}>Resolution Action</label>
-                  <select 
-                    value={actionType} 
-                    onChange={e => setActionType(e.target.value)}
-                    className="form-input"
-                    style={{ width: '100%' }}
-                  >
-                    <option value="PENALIZE_SEEKER">Penalize Seeker (Worker Abandonment)</option>
-                    <option value="PENALIZE_PROVIDER">Penalize Provider (Wrongful Termination)</option>
-                    <option value="MUTUAL_SETTLE">Mutual Settlement (50/50 Escrow Split)</option>
-                  </select>
-                </div>
+            <form onSubmit={handleResolveBreach} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div>
+                <label htmlFor="breach-action" className="form-label">Resolution Action</label>
+                <select
+                  id="breach-action"
+                  value={actionType}
+                  onChange={(e) => setActionType(e.target.value)}
+                  className="form-input"
+                >
+                  <option value="PENALIZE_SEEKER">Penalize Seeker (Worker Abandonment)</option>
+                  <option value="PENALIZE_PROVIDER">Penalize Provider (Wrongful Termination)</option>
+                  <option value="MUTUAL_SETTLE">Mutual Settlement (50/50 Escrow Split)</option>
+                </select>
+              </div>
 
-                <div style={{ marginBottom: '15px' }}>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '6px' }}>Penalty Amount Slashed (₹)</label>
-                  <input 
-                    type="number" 
-                    value={penaltyAmount}
-                    onChange={e => setPenaltyAmount(Number(e.target.value))}
-                    className="form-input"
-                  />
-                </div>
+              <div>
+                <label htmlFor="breach-penalty" className="form-label">Penalty Amount (INR)</label>
+                <input
+                  id="breach-penalty"
+                  type="number"
+                  value={penaltyAmount}
+                  onChange={(e) => setPenaltyAmount(Number(e.target.value))}
+                  className="form-input mono-num"
+                />
+              </div>
 
-                <div style={{ marginBottom: '15px' }}>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '6px' }}>Trust Score Penalty (Points)</label>
-                  <input 
-                    type="number" 
-                    value={trustPenalty}
-                    onChange={e => setTrustPenalty(Number(e.target.value))}
-                    className="form-input"
-                  />
-                </div>
+              <div>
+                <label htmlFor="breach-trust-penalty" className="form-label">Trust Score Deduction (Points)</label>
+                <input
+                  id="breach-trust-penalty"
+                  type="number"
+                  value={trustPenalty}
+                  onChange={(e) => setTrustPenalty(Number(e.target.value))}
+                  className="form-input mono-num"
+                />
+              </div>
 
-                <div style={{ marginBottom: '20px' }}>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '6px' }}>Resolution Summary Notes</label>
-                  <textarea 
-                    value={resolutionNotes}
-                    onChange={e => setResolutionNotes(e.target.value)}
-                    placeholder="Enter formal organization protocol notes..."
-                    className="form-input"
-                    rows="3"
-                    required
-                  />
-                </div>
+              <div>
+                <label htmlFor="breach-notes" className="form-label">Resolution Summary Notes</label>
+                <textarea
+                  id="breach-notes"
+                  value={resolutionNotes}
+                  onChange={(e) => setResolutionNotes(e.target.value)}
+                  placeholder="Enter formal resolution notes..."
+                  className="form-input"
+                  rows="3"
+                  required
+                />
+              </div>
 
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  <button type="submit" className="action-btn" style={{ flex: 1, padding: '14px' }} disabled={resolving}>
-                    {resolving ? 'Executing...' : 'Enforce Resolution'}
-                  </button>
-                  <button type="button" onClick={() => setSelectedBond(null)} style={{ padding: '14px 20px', borderRadius: '12px', border: '1px solid var(--border-color)', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer' }}>
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            </motion.div>
+              <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
+                <button type="submit" className="btn-primary" style={{ flex: 1 }} disabled={resolving}>
+                  {resolving ? 'Applying Resolution...' : 'Apply Resolution'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedBond(null)}
+                  className="btn-primary btn-secondary"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
           </div>
-        )}
-      </AnimatePresence>
-
+        </div>
+      )}
     </div>
   );
 };

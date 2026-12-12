@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
 import { io } from 'socket.io-client';
-import toast from 'react-hot-toast';
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import MainDashboard from './MainDashboard';
 import Auth from './pages/Auth';
 import HomePage from './pages/HomePage';
@@ -12,8 +10,7 @@ import FutureScope from './pages/FutureScope';
 import { SOCKET_URL } from './apiConfig';
 
 function App() {
-  const [role, setRole] = useState('seeker'); 
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [role, setRole] = useState('seeker');
   const [user, setUser] = useState(null);
   const [socket, setSocket] = useState(null);
 
@@ -22,17 +19,52 @@ function App() {
       const newSocket = io(SOCKET_URL);
       newSocket.emit('join_user_room', user._id.toString());
       setSocket(newSocket);
+    } else if (!user && socket) {
+      socket.disconnect();
+      setSocket(null);
     }
-  }, [user]);
+  }, [user, socket]);
+
+  const handleSignOut = () => {
+    if (socket) {
+      socket.disconnect();
+      setSocket(null);
+    }
+    setUser(null);
+  };
 
   return (
     <Routes>
       <Route path="/" element={<HomePage user={user} />} />
-      <Route path="/login" element={user ? <Navigate to="/dashboard" /> : <Auth user={user} setUser={setUser} role={role} setRole={setRole} isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} />} />
-      <Route path="/dashboard" element={user ? <MainDashboard role={role} isDarkMode={isDarkMode} user={user} setUser={setUser} socket={socket} /> : <Navigate to="/login" />} />
-      <Route path="/about" element={<AboutUs />} />
-      <Route path="/how-it-works" element={<HowItWorks />} />
-      <Route path="/future-scope" element={<FutureScope />} />
+      <Route
+        path="/login"
+        element={
+          user ? (
+            <Navigate to="/dashboard" replace />
+          ) : (
+            <Auth user={user} setUser={setUser} role={role} setRole={setRole} />
+          )
+        }
+      />
+      <Route
+        path="/dashboard"
+        element={
+          user ? (
+            <MainDashboard
+              role={role}
+              user={user}
+              setUser={setUser}
+              socket={socket}
+              onSignOut={handleSignOut}
+            />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route path="/about" element={<AboutUs user={user} />} />
+      <Route path="/how-it-works" element={<HowItWorks user={user} />} />
+      <Route path="/future-scope" element={<FutureScope user={user} />} />
     </Routes>
   );
 }

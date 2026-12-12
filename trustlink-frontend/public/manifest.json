@@ -1,6 +1,6 @@
 {
   "short_name": "TrustLink",
-  "name": "TrustLink - Next-Gen Labor Protocol & Escrow",
+  "name": "TrustLink: Labor Agreements and Escrow Ledger",
   "icons": [
     {
       "src": "favicon.ico",
@@ -9,8 +9,8 @@
     }
   ],
   "start_url": "/",
-  "background_color": "#020617",
-  "theme_color": "#6366f1",
+  "background_color": "#F5F4EF",
+  "theme_color": "#0F5C4D",
   "display": "standalone",
   "orientation": "portrait"
 }

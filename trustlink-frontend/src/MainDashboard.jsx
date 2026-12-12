@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ShieldCheck, LayoutDashboard, History, UserCog, Sparkles } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { History, LayoutDashboard, LogOut, ShieldCheck, UserCog } from 'lucide-react';
 import './MainDashboard.css';
 import ProfileSettings from './ProfileSettings';
 import SeekerDashboard from './components/SeekerDashboard';
@@ -8,138 +8,130 @@ import ProviderDashboard from './components/ProviderDashboard';
 import HistoryDashboard from './components/HistoryDashboard';
 import AdminDashboard from './components/AdminDashboard';
 
-const MainDashboard = ({ role, isDarkMode, user, setUser, socket }) => {
+const MainDashboard = ({ role, user, setUser, socket, onSignOut }) => {
   const [activeTab, setActiveTab] = useState('dashboard');
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    if (onSignOut) {
+      onSignOut();
+    } else if (setUser) {
+      setUser(null);
+    }
+    navigate('/');
+  };
+
+  const accountLabel = user?.profile?.fullName || user?.profile?.companyName || user?.email;
 
   return (
-    <div className={`dashboard-container ${isDarkMode ? 'dashboard-dark' : 'dashboard-light'}`}>
-      
-      {/* Ultra-Premium Glass Navigation Header */}
+    <div className="dashboard-container">
       <header className="dashboard-header">
-        <div style={{ display: 'flex', gap: '35px', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h2 style={{ margin: 0, fontSize: '1.55rem', fontWeight: '800', color: '#ffffff', letterSpacing: '-0.03em' }}>TrustLink</h2>
-          </div>
-
-          <div className="header-links" style={{ display: 'flex', gap: '22px', fontSize: '0.88rem', fontWeight: '600' }}>
-            <Link to="/about" style={{ textDecoration: 'none', color: '#94a3b8', transition: 'color 0.2s' }}>About</Link>
-            <Link to="/how-it-works" style={{ textDecoration: 'none', color: '#94a3b8', transition: 'color 0.2s' }}>Protocol</Link>
-            <Link to="/future-scope" style={{ textDecoration: 'none', color: '#94a3b8', transition: 'color 0.2s' }}>Roadmap</Link>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-          {user && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#1e293b', padding: '6px 14px', borderRadius: '10px', border: '1px solid #334155' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981', display: 'inline-block' }}></span>
-              <span style={{ fontWeight: '600', fontSize: '0.88rem', color: '#f8fafc' }}>
-                {user.profile?.fullName || user.profile?.companyName || user.email}
+        <div className="dashboard-header-inner">
+          <div style={{ display: 'flex', gap: '28px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <Link to="/" className="brand-link">
+              <span className="brand-mark" aria-hidden="true">
+                <ShieldCheck size={19} />
               </span>
-            </div>
-          )}
-          <span style={{ 
-            background: '#1e293b', 
-            color: '#f8fafc',
-            border: '1px solid #334155',
-            borderRadius: '10px',
-            padding: '5px 14px',
-            fontSize: '0.78rem',
-            fontWeight: '700',
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em'
-          }}>
-            {role}
-          </span>
+              <span className="brand-name">TrustLink</span>
+            </Link>
+
+            <nav style={{ display: 'flex', gap: '20px', fontSize: '0.88rem', fontWeight: 600 }} aria-label="Workspace links">
+              <Link to="/how-it-works" className="nav-link">How It Works</Link>
+              <Link to="/about" className="nav-link">About</Link>
+              <Link to="/future-scope" className="nav-link">Roadmap</Link>
+            </nav>
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+            {user && (
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  background: 'var(--bg-surface-alt)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '6px 12px',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                }}
+              >
+                <span>{accountLabel}</span>
+                <span className="status-tag status-tag--teal">{role}</span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="btn-primary btn-secondary btn-sm"
+              onClick={handleLogout}
+            >
+              <LogOut size={15} />
+              Sign Out
+            </button>
+          </div>
         </div>
       </header>
-      
-      {/* Bespoke Interactive Tab Switcher */}
-      {role !== 'admin' && (
-        <div style={{
-          display: 'inline-flex',
-          gap: '8px',
-          marginBottom: '32px',
-          background: 'rgba(15, 23, 42, 0.6)',
-          backdropFilter: 'blur(20px)',
-          border: '1px solid rgba(255, 255, 255, 0.1)',
-          borderRadius: '20px',
-          padding: '6px',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
-        }}>
-          <button 
-            type="button"
-            className={`action-btn ${activeTab === 'dashboard' ? '' : 'secondary-btn'}`}
-            style={{ 
-              borderRadius: '14px', 
-              padding: '12px 24px', 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '8px', 
-              fontSize: '0.9rem',
-              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
-            }}
-            onClick={() => setActiveTab('dashboard')}
-          >
-            <LayoutDashboard size={17} /> My Dashboard
-          </button>
 
-          <button 
-            type="button"
-            className={`action-btn ${activeTab === 'history' ? '' : 'secondary-btn'}`}
-            style={{ 
-              borderRadius: '14px', 
-              padding: '12px 24px', 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '8px', 
-              fontSize: '0.9rem',
-              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
-            }}
-            onClick={() => setActiveTab('history')}
-          >
-            <History size={17} /> Work History
-          </button>
+      <main className="dashboard-main">
+        {role !== 'admin' && (
+          <div className="tab-strip" role="tablist" aria-label="Dashboard sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'dashboard'}
+              className={`tab-strip-btn ${activeTab === 'dashboard' ? 'active' : ''}`}
+              onClick={() => setActiveTab('dashboard')}
+            >
+              <LayoutDashboard size={16} />
+              My Dashboard
+            </button>
 
-          <button 
-            type="button"
-            className={`action-btn ${activeTab === 'profile' ? '' : 'secondary-btn'}`}
-            style={{ 
-              borderRadius: '14px', 
-              padding: '12px 24px', 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '8px', 
-              fontSize: '0.9rem',
-              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
-            }}
-            onClick={() => setActiveTab('profile')}
-          >
-            <UserCog size={17} /> Manage Profile
-          </button>
-        </div>
-      )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'history'}
+              className={`tab-strip-btn ${activeTab === 'history' ? 'active' : ''}`}
+              onClick={() => setActiveTab('history')}
+            >
+              <History size={16} />
+              Work History
+            </button>
 
-      {/* Tab Views */}
-      {activeTab === 'dashboard' && (
-        role === 'admin' ? (
-          <AdminDashboard user={user} socket={socket} />
-        ) : role === 'seeker' ? (
-          <SeekerDashboard user={user} socket={socket} />
-        ) : (
-          <ProviderDashboard user={user} socket={socket} />
-        )
-      )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'profile'}
+              className={`tab-strip-btn ${activeTab === 'profile' ? 'active' : ''}`}
+              onClick={() => setActiveTab('profile')}
+            >
+              <UserCog size={16} />
+              Manage Profile
+            </button>
+          </div>
+        )}
 
-      {activeTab === 'history' && (
-        <HistoryDashboard user={user} role={role} />
-      )}
+        {activeTab === 'dashboard' && (
+          role === 'admin' ? (
+            <AdminDashboard user={user} socket={socket} />
+          ) : role === 'seeker' ? (
+            <SeekerDashboard user={user} socket={socket} onNavigateTab={setActiveTab} />
+          ) : (
+            <ProviderDashboard user={user} socket={socket} onNavigateTab={setActiveTab} />
+          )
+        )}
 
-      {activeTab === 'profile' && (
-        <ProfileSettings user={user} setUser={setUser} role={role} />
-      )}
+        {activeTab === 'history' && (
+          <HistoryDashboard user={user} role={role} />
+        )}
+
+        {activeTab === 'profile' && (
+          <ProfileSettings user={user} setUser={setUser} role={role} />
+        )}
+      </main>
     </div>
   );
 };
 
 export default MainDashboard;
-

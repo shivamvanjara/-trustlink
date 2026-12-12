@@ -1,57 +1,98 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Cpu, ShieldCheck, TrendingUp, Zap } from 'lucide-react';
-import { motion } from 'framer-motion';
-import '../MainDashboard.css';
+import { ArrowRight, Compass, CreditCard, MapPin, ShieldCheck } from 'lucide-react';
+import PublicLayout from '../components/PublicLayout';
 
-const FutureScope = () => {
+const ROADMAP_ITEMS = [
+  {
+    icon: MapPin,
+    phase: 'Planned',
+    title: 'Geospatial Radius Filtering',
+    description:
+      'Expand city-based filtering to radius-based matching using stored job coordinates so seekers can filter openings by commute distance.',
+  },
+  {
+    icon: CreditCard,
+    phase: 'Planned',
+    title: 'Direct Bank Payout Automation',
+    description:
+      'Connect bond settlement calculations directly to automated payout transfers upon completion or approved mutual cancellation.',
+  },
+  {
+    icon: ShieldCheck,
+    phase: 'In Progress',
+    title: 'Portable Work History Records',
+    description:
+      'Expose verified contract completion counts and aggregated review scores directly on candidate cards during provider shortlisting.',
+  },
+  {
+    icon: Compass,
+    phase: 'Planned',
+    title: 'Trade Skill Verification Badges',
+    description:
+      'Allow training institutes and previous employers to endorse specific technical skills from the 250+ skill catalog.',
+  },
+];
+
+const FutureScope = ({ user }) => {
   const navigate = useNavigate();
 
   return (
-    <div className="dashboard-container" style={{minHeight: '100vh'}}>
-      <header className="dashboard-header">
-        <button onClick={() => navigate(-1)} className="action-btn secondary-btn">
-           <ArrowLeft size={16}/> Back
-        </button>
-        <h2>The Roadmap</h2>
-      </header>
+    <PublicLayout user={user}>
+      <section style={{ padding: '48px 0 64px' }}>
+        <div className="container-narrow">
+          <div style={{ marginBottom: '32px' }}>
+            <span className="status-tag status-tag--teal" style={{ marginBottom: '12px' }}>
+              Product Roadmap
+            </span>
+            <h1 style={{ fontSize: '2.2rem', fontWeight: 800, letterSpacing: '-0.025em', margin: '0 0 10px' }}>
+              Planned Platform Improvements
+            </h1>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '1rem', lineHeight: 1.6 }}>
+              Upcoming engineering milestones focused on location accuracy, payout settlement speed, and worker credential verification.
+            </p>
+          </div>
 
-      <motion.div 
-        initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} 
-        className="dashboard-content"
-      >
-        <div className="card" style={{padding: '50px'}}>
-          <h2 style={{fontSize: '2.5rem', marginBottom: '20px', letterSpacing: '-0.05em'}}>Vision 2030: TrustID</h2>
-          <p style={{color: 'var(--text-secondary)', fontSize: '1.1rem', marginBottom: '50px'}}>We are building a world where professional integrity is the only currency that matters.</p>
-          
-          <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '30px'}}>
-            <div className="card" style={{padding: '30px', background: 'rgba(255,255,255,0.02)'}}>
-              <Cpu size={32} color="var(--accent-blue)" style={{marginBottom: '15px'}}/>
-              <h4>Smart Labor Matching</h4>
-              <p style={{fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.6'}}>Using intelligent algorithms to match workers with the right employers instantly based on skills and location.</p>
-            </div>
-            
-            <div className="card" style={{padding: '30px', background: 'rgba(255,255,255,0.02)'}}>
-              <Zap size={32} color="#10b981" style={{marginBottom: '15px'}}/>
-              <h4>Instant Payments</h4>
-              <p style={{fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.6'}}>Enabling direct, zero-delay bank transfers the moment a bond is completed, ensuring workers get paid without waiting.</p>
-            </div>
+          <div className="grid-2">
+            {ROADMAP_ITEMS.map((item) => {
+              const IconComp = item.icon;
+              return (
+                <div key={item.title} className="surface-panel" style={{ padding: '24px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                    <div
+                      className="brand-mark"
+                      style={{ background: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
+                    >
+                      <IconComp size={18} />
+                    </div>
+                    <span className={`status-tag ${item.phase === 'In Progress' ? 'status-tag--teal' : ''}`}>
+                      {item.phase}
+                    </span>
+                  </div>
+                  <h2 style={{ margin: '0 0 8px', fontSize: '1.08rem', fontWeight: 700 }}>
+                    {item.title}
+                  </h2>
+                  <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                    {item.description}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
 
-            <div className="card" style={{padding: '30px', background: 'rgba(255,255,255,0.02)'}}>
-              <ShieldCheck size={32} color="#8b5cf6" style={{marginBottom: '15px'}}/>
-              <h4>Verified Work IDs</h4>
-              <p style={{fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.6'}}>A digital identity that proves a worker's professional history and trust score anywhere in the world.</p>
-            </div>
-
-            <div className="card" style={{padding: '30px', background: 'rgba(255,255,255,0.02)'}}>
-              <TrendingUp size={32} color="#f59e0b" style={{marginBottom: '15px'}}/>
-              <h4>Skill Certifications</h4>
-              <p style={{fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.6'}}>Helping workers earn officially recognized badges and certificates as they complete more jobs successfully.</p>
-            </div>
+          <div style={{ marginTop: '32px' }}>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => navigate(user ? '/dashboard' : '/login')}
+            >
+              {user ? 'Open Dashboard' : 'Sign In'}
+              <ArrowRight size={16} />
+            </button>
           </div>
         </div>
-      </motion.div>
-    </div>
+      </section>
+    </PublicLayout>
   );
 };
 

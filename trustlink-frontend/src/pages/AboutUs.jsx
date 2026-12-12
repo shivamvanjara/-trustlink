@@ -1,74 +1,108 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldCheck, ArrowLeft, Users, Globe, Landmark } from 'lucide-react';
-import { motion } from 'framer-motion';
-import '../MainDashboard.css';
+import { ArrowRight, Landmark, ShieldCheck, Users } from 'lucide-react';
+import PublicLayout from '../components/PublicLayout';
 
-const AboutUs = () => {
+const AboutUs = ({ user }) => {
   const navigate = useNavigate();
 
   return (
-    <div className="dashboard-container" style={{minHeight: '100vh'}}>
-      <header className="dashboard-header">
-        <button onClick={() => navigate(-1)} className="action-btn secondary-btn">
-           <ArrowLeft size={16}/> Back
-        </button>
-        <h2>The TrustLink Mission</h2>
-      </header>
+    <PublicLayout user={user}>
+      <section style={{ padding: '48px 0 64px' }}>
+        <div className="container-narrow">
+          <div style={{ marginBottom: '28px' }}>
+            <span className="status-tag status-tag--teal" style={{ marginBottom: '12px' }}>
+              About TrustLink
+            </span>
+            <h1 style={{ fontSize: '2.2rem', fontWeight: 800, letterSpacing: '-0.025em', margin: '0 0 12px' }}>
+              Clearer commitments for skilled workforce hiring
+            </h1>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '1.02rem', lineHeight: 1.65 }}>
+              In informal and semi-organized labor sectors, workers worry about unpaid wages or sudden cancellations, while employers worry about mid-project abandonment. TrustLink addresses both sides with a transparent hiring pipeline and mutual escrow deposits.
+            </p>
+          </div>
 
-      <motion.div 
-        initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} 
-        className="dashboard-content"
-      >
-        <div className="card" style={{padding: '50px'}}>
-          <h2 style={{fontSize: '2.5rem', marginBottom: '25px', display: 'flex', alignItems: 'center', gap: '15px'}}>
-            <ShieldCheck size={40} color="var(--accent-blue)"/> 
-            Empowering the Unorganized
-          </h2>
-          
-          <p style={{fontSize: '1.2rem', lineHeight: '1.8', color: 'var(--text-secondary)', marginBottom: '30px'}}>
-            TrustLink was founded to solve a fundamental paradox in the global labor market: the "Distrust Gap." In unorganized sectors, workers fear wage theft, and employers fear unreliable commitments. We bridge this gap using high-gravity financial math and native escrow protocols.
-          </p>
+          <div className="grid-3" style={{ marginBottom: '32px' }}>
+            <div className="surface-panel" style={{ padding: '22px' }}>
+              <Landmark size={22} color="var(--accent-primary)" style={{ marginBottom: '12px' }} />
+              <h2 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 700 }}>
+                Balanced Escrow
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                Both employers and workers commit equal initial deposits through Razorpay, creating shared accountability before work begins.
+              </p>
+            </div>
 
-          <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '30px', marginTop: '40px'}}>
-            <div className="card" style={{padding: '30px', background: 'rgba(255,255,255,0.02)'}}>
-              <Landmark size={32} color="var(--accent-blue)" style={{marginBottom: '15px'}}/>
-              <h4>Financial Inclusion</h4>
-              <p style={{fontSize: '0.9rem', color: 'var(--text-secondary)'}}>Bringing formal escrow security to daily-wage earners through simplified mobile gateways.</p>
+            <div className="surface-panel" style={{ padding: '22px' }}>
+              <ShieldCheck size={22} color="var(--accent-primary)" style={{ marginBottom: '12px' }} />
+              <h2 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 700 }}>
+                Trackable Trust Scores
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                Completed bonds, renewals, and structured peer reviews update a portable trust score stored on each user profile.
+              </p>
             </div>
-            <div className="card" style={{padding: '30px', background: 'rgba(255,255,255,0.02)'}}>
-              <Globe size={32} color="#10b981" style={{marginBottom: '15px'}}/>
-              <h4>Market Mobility</h4>
-              <p style={{fontSize: '0.9rem', color: 'var(--text-secondary)'}}>Verified trust scores allow high-performing workers to move across cities with guaranteed credibility.</p>
-            </div>
-            <div className="card" style={{padding: '30px', background: 'rgba(255,255,255,0.02)'}}>
-              <Users size={32} color="#8b5cf6" style={{marginBottom: '15px'}}/>
-              <h4>The Human Factor</h4>
-              <p style={{fontSize: '0.9rem', color: 'var(--text-secondary)'}}>Beyond code, we focus on the dignity of labor, ensuring every hour worked is an hour paid.</p>
+
+            <div className="surface-panel" style={{ padding: '22px' }}>
+              <Users size={22} color="var(--accent-primary)" style={{ marginBottom: '12px' }} />
+              <h2 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 700 }}>
+                Structured Mediation
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                Mutual exits require two-party confirmation, and contract disputes can be escalated to the admin resolution desk.
+              </p>
             </div>
           </div>
 
-          <div style={{marginTop: '60px', padding: '40px', background: 'rgba(255,255,255,0.01)', borderRadius: '24px', border: '1px solid var(--border-color)', textAlign: 'center'}}>
-            <h4 style={{marginBottom: '20px', color: 'var(--accent-blue)', letterSpacing: '2px', textTransform: 'uppercase', fontSize: '0.8rem'}}>Engineering & Design</h4>
-            <div style={{display: 'flex', justifyContent: 'center', gap: '40px', flexWrap: 'wrap'}}>
+          <div className="surface-panel" style={{ padding: '28px' }}>
+            <h2
+              style={{
+                margin: '0 0 18px',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              Project Engineering Team
+            </h2>
+
+            <div className="grid-3">
               <div>
-                <div style={{fontSize: '1.2rem', fontWeight: '800'}}>DHAVAL SOLANKI</div>
-                <div style={{fontSize: '0.8rem', opacity: 0.6}}>25CP 605</div>
+                <div style={{ fontWeight: 700, fontSize: '1rem' }}>Dhaval Solanki</div>
+                <div className="mono-num" style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  25CP 605
+                </div>
               </div>
               <div>
-                <div style={{fontSize: '1.2rem', fontWeight: '800'}}>SHIVAM VANJARA</div>
-                <div style={{fontSize: '0.8rem', opacity: 0.6}}>25CP 608</div>
+                <div style={{ fontWeight: 700, fontSize: '1rem' }}>Shivam Vanjara</div>
+                <div className="mono-num" style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  25CP 608
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+                  Guided By
+                </div>
+                <div style={{ fontWeight: 700, fontSize: '1rem' }}>Mr. Parimal Solanki</div>
               </div>
             </div>
-            
-            <div style={{marginTop: '40px'}}>
-              <h4 style={{marginBottom: '10px', color: 'var(--accent-blue)', letterSpacing: '2px', textTransform: 'uppercase', fontSize: '0.8rem'}}>Guided By</h4>
-              <div style={{fontSize: '1.3rem', fontWeight: '800'}}>MR. PARIMAL SOLANKI</div>
-            </div>
+          </div>
+
+          <div style={{ marginTop: '28px' }}>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => navigate(user ? '/dashboard' : '/login')}
+            >
+              {user ? 'Open Dashboard' : 'Sign In to TrustLink'}
+              <ArrowRight size={16} />
+            </button>
           </div>
         </div>
-      </motion.div>
-    </div>
+      </section>
+    </PublicLayout>
   );
 };
 

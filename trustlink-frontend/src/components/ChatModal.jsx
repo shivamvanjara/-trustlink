@@ -1,12 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Send, MessageSquare, ShieldCheck } from 'lucide-react';
-import { motion } from 'framer-motion';
 
 const ChatModal = ({ isOpen, onClose, user, recipientName, socket, roomName }) => {
   const [messages, setMessages] = useState([
-    { sender: 'System', text: '🔐 Secure Protocol Room Established. End-to-End Escrow Protection Active.', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }
+    {
+      sender: 'System',
+      text: 'Application messaging room opened. Messages are scoped to this engagement.',
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    },
   ]);
   const [inputText, setInputText] = useState('');
+  const endRef = useRef(null);
 
   useEffect(() => {
     if (!socket || !isOpen) return;
@@ -24,7 +28,24 @@ const ChatModal = ({ isOpen, onClose, user, recipientName, socket, roomName }) =
     };
   }, [socket, isOpen, roomName]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (isOpen && endRef.current) {
+      endRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, isOpen]);
+
   if (!isOpen) return null;
+
+  const myIdentity = user?.profile?.fullName || user?.profile?.companyName || user?.email || 'User';
 
   const handleSend = (e) => {
     e.preventDefault();
@@ -32,9 +53,9 @@ const ChatModal = ({ isOpen, onClose, user, recipientName, socket, roomName }) =
 
     const msgData = {
       room: roomName,
-      sender: user?.profile?.fullName || user?.profile?.companyName || user?.email || 'User',
+      sender: myIdentity,
       text: inputText.trim(),
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
     if (socket) {
@@ -45,71 +66,92 @@ const ChatModal = ({ isOpen, onClose, user, recipientName, socket, roomName }) =
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: 'rgba(2, 6, 23, 0.85)',
-      backdropFilter: 'blur(16px)',
-      zIndex: 9999,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '20px'
-    }}>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        style={{
-          width: '100%',
-          maxWidth: '520px',
-          height: '600px',
-          background: 'rgba(15, 23, 42, 0.95)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          borderRadius: '24px',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          boxShadow: '0 25px 60px rgba(0,0,0,0.6)'
-        }}
-      >
-        {/* Header */}
-        <div style={{
-          padding: '20px 24px',
-          background: 'rgba(30, 41, 59, 0.6)',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}>
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="chat-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="modal-panel" style={{ maxWidth: '520px', height: '560px', maxHeight: '85vh' }}>
+        <div
+          style={{
+            padding: '16px 20px',
+            background: 'var(--bg-surface-alt)',
+            borderBottom: '1px solid var(--border-subtle)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{ background: 'rgba(99, 102, 241, 0.15)', padding: '10px', borderRadius: '14px', color: '#818cf8' }}>
-              <MessageSquare size={20} />
+            <div
+              className="brand-mark"
+              style={{ background: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
+            >
+              <MessageSquare size={18} />
             </div>
             <div>
-              <h4 style={{ margin: 0, color: '#fff', fontFamily: 'Outfit', fontSize: '1.1rem' }}>{recipientName}</h4>
-              <span style={{ fontSize: '0.78rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <ShieldCheck size={13} /> Active Protocol Session
+              <h3 id="chat-modal-title" style={{ margin: 0, fontSize: '1.02rem', fontWeight: 700 }}>
+                {recipientName}
+              </h3>
+              <span
+                style={{
+                  fontSize: '0.78rem',
+                  color: 'var(--accent-primary)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  fontWeight: 600,
+                }}
+              >
+                <ShieldCheck size={13} /> Direct Application Channel
               </span>
             </div>
           </div>
-          <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }}>
-            <X size={22} />
+
+          <button
+            type="button"
+            aria-label="Close messages"
+            onClick={onClose}
+            style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}
+          >
+            <X size={20} />
           </button>
         </div>
 
-        {/* Messages Body */}
-        <div style={{ flex: 1, padding: '20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div
+          style={{
+            flex: 1,
+            padding: '18px',
+            overflowY: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
+            background: 'var(--bg-canvas)',
+          }}
+        >
           {messages.map((m, idx) => {
-            const isMe = m.sender === (user?.profile?.fullName || user?.profile?.companyName || user?.email);
+            const isMe = m.sender === myIdentity;
             const isSystem = m.sender === 'System';
 
             if (isSystem) {
               return (
-                <div key={idx} style={{ textAlign: 'center', margin: '8px 0', fontSize: '0.78rem', color: '#94a3b8', background: 'rgba(99, 102, 241, 0.08)', border: '1px solid rgba(99, 102, 241, 0.2)', padding: '8px 14px', borderRadius: '12px' }}>
+                <div
+                  key={idx}
+                  style={{
+                    textAlign: 'center',
+                    margin: '4px 0',
+                    fontSize: '0.78rem',
+                    color: 'var(--text-secondary)',
+                    background: 'var(--bg-surface)',
+                    border: '1px solid var(--border-subtle)',
+                    padding: '8px 12px',
+                    borderRadius: 'var(--radius-md)',
+                  }}
+                >
                   {m.text}
                 </div>
               );
@@ -117,39 +159,54 @@ const ChatModal = ({ isOpen, onClose, user, recipientName, socket, roomName }) =
 
             return (
               <div key={idx} style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start' }}>
-                <div style={{
-                  maxWidth: '75%',
-                  background: isMe ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : 'rgba(255, 255, 255, 0.05)',
-                  border: isMe ? 'none' : '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#ffffff',
-                  padding: '12px 16px',
-                  borderRadius: isMe ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                  fontSize: '0.9rem'
-                }}>
-                  <div style={{ fontSize: '0.72rem', opacity: 0.7, marginBottom: '4px', fontWeight: '700' }}>{m.sender}</div>
+                <div
+                  style={{
+                    maxWidth: '78%',
+                    background: isMe ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                    border: isMe ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
+                    color: isMe ? '#FFFFFF' : 'var(--text-primary)',
+                    padding: '10px 14px',
+                    borderRadius: 'var(--radius-md)',
+                    fontSize: '0.9rem',
+                  }}
+                >
+                  <div style={{ fontSize: '0.72rem', opacity: 0.8, marginBottom: '3px', fontWeight: 700 }}>
+                    {m.sender}
+                  </div>
                   <div>{m.text}</div>
-                  <div style={{ fontSize: '0.68rem', opacity: 0.5, textAlign: 'right', marginTop: '4px' }}>{m.time}</div>
+                  <div className="mono-num" style={{ fontSize: '0.68rem', opacity: 0.7, textAlign: 'right', marginTop: '4px' }}>
+                    {m.time}
+                  </div>
                 </div>
               </div>
             );
           })}
+          <div ref={endRef} />
         </div>
 
-        {/* Input Footer */}
-        <form onSubmit={handleSend} style={{ padding: '16px 20px', background: 'rgba(15, 23, 42, 0.9)', borderTop: '1px solid rgba(255, 255, 255, 0.08)', display: 'flex', gap: '10px' }}>
+        <form
+          onSubmit={handleSend}
+          style={{
+            padding: '14px 16px',
+            background: 'var(--bg-surface)',
+            borderTop: '1px solid var(--border-subtle)',
+            display: 'flex',
+            gap: '10px',
+          }}
+        >
           <input
             type="text"
-            className="form-input-premium"
-            placeholder="Type a message..."
+            aria-label="Message text"
+            className="form-input"
+            placeholder="Write a message..."
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            style={{ borderRadius: '14px' }}
           />
-          <button type="submit" className="btn-premium-primary" style={{ padding: '14px 20px', borderRadius: '14px' }}>
-            <Send size={18} />
+          <button type="submit" className="btn-primary" aria-label="Send message">
+            <Send size={16} />
           </button>
         </form>
-      </motion.div>
+      </div>
     </div>
   );
 };

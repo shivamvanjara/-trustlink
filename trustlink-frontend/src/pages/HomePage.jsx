@@ -1,243 +1,367 @@
-import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck, ArrowRight, CheckCircle2, Zap, Lock, Users, Sparkles, Building2, ChevronRight, Briefcase, MessageSquare, DollarSign, Award, Layers } from 'lucide-react';
-import { motion } from 'framer-motion';
-import '../MainDashboard.css';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowRight, Building2, Check, FileText, User } from 'lucide-react';
+import PublicLayout from '../components/PublicLayout';
+
+const WORKFLOW_STAGES = [
+  {
+    step: '01',
+    title: 'Post an opening with city and skill requirements',
+    detail:
+      'Providers define role title, work category, city, headcount, monthly salary, contract duration (3, 6, or 12 months), and required trade skills.',
+  },
+  {
+    step: '02',
+    title: 'Review skill-matched candidates and run interviews or 3-day trials',
+    detail:
+      'Seekers filter open positions by city and skill. Providers invite applicants to interview, start a 3-day trial, and message directly inside the application room.',
+  },
+  {
+    step: '03',
+    title: 'Activate the labor bond with equal 50% escrow deposits',
+    detail:
+      'Both the provider and the hired seeker deposit half of one month salary via Razorpay. Once both deposits clear, the contract status moves to active and competing applications are automatically closed.',
+  },
+  {
+    step: '04',
+    title: 'Settle at completion, mutual exit, or breach review',
+    detail:
+      'Completed contracts pay out according to fixed ratios. Mutual cancellations require approval from both sides, and disputed breaches can be reviewed by a platform administrator.',
+  },
+];
 
 const HomePage = ({ user }) => {
   const navigate = useNavigate();
+  const [sampleSalary, setSampleSalary] = useState(24000);
+  const [sampleMonths, setSampleMonths] = useState(6);
+
+  const halfToken = Math.round(sampleSalary * 0.5);
+  const totalPool = halfToken * 2;
+  const completeSeekerPayout = Math.round(halfToken * 1.8);
+  const completeProviderRemainder = Math.max(0, totalPool - completeSeekerPayout);
+  const mutualRefundEach = Math.round(halfToken * 0.8);
+  const breachProviderRecovery = Math.round(halfToken * 1.8);
+  const breachSeekerRemainder = Math.max(0, totalPool - breachProviderRecovery);
 
   return (
-    <div style={{ minHeight: '100vh', background: '#030712', color: '#f8fafc' }}>
-      
-      {/* Navigation Header */}
-      <nav style={{
-        padding: '20px 5%',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        borderBottom: '1px solid #1e293b',
-        background: '#070d19',
-        position: 'sticky',
-        top: 0,
-        zIndex: 100
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ background: '#4f46e5', padding: '8px', borderRadius: '10px', color: '#fff', display: 'flex' }}>
-            <ShieldCheck size={24} />
-          </div>
-          <span style={{ fontSize: '1.4rem', fontWeight: '800', color: '#ffffff', letterSpacing: '-0.02em' }}>
-            TrustLink
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', gap: '28px', fontSize: '0.9rem', fontWeight: '600', color: '#94a3b8' }}>
-          <a href="#how-it-works" style={{ color: '#94a3b8', textDecoration: 'none' }}>How It Works</a>
-          <a href="#features" style={{ color: '#94a3b8', textDecoration: 'none' }}>Protocol Features</a>
-          <a href="#provider-demo" style={{ color: '#94a3b8', textDecoration: 'none' }}>Provider Job Manager</a>
-        </div>
-
-        <div style={{ display: 'flex', gap: '12px' }}>
-          {user ? (
-            <button className="btn-premium-primary" onClick={() => navigate('/dashboard')} style={{ gap: '8px' }}>
-              Go to Dashboard <ArrowRight size={16} />
-            </button>
-          ) : (
-            <>
-              <button className="action-btn secondary-btn" onClick={() => navigate('/login')}>
-                Sign In
-              </button>
-              <button className="btn-premium-primary" onClick={() => navigate('/login')}>
-                Get Started
-              </button>
-            </>
-          )}
-        </div>
-      </nav>
-
-      {/* Hero Section */}
-      <section style={{ padding: '80px 5% 60px', textAlign: 'center', maxWidth: '1000px', margin: '0 auto' }}>
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-          
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'rgba(79, 70, 229, 0.12)', border: '1px solid rgba(79, 70, 229, 0.3)', padding: '6px 16px', borderRadius: '20px', fontSize: '0.85rem', fontWeight: '600', color: '#818cf8', marginBottom: '24px' }}>
-            <Sparkles size={15} /> Next-Gen Labor Protocol & Smart Escrow Architecture
-          </div>
-
-          <h1 style={{ fontSize: '3.4rem', fontWeight: '800', lineHeight: '1.15', margin: '0 0 20px', letterSpacing: '-0.03em', color: '#ffffff' }}>
-            Decentralized Security for On-Demand Workforce Operations
-          </h1>
-
-          <p style={{ fontSize: '1.15rem', color: '#94a3b8', maxWidth: '750px', margin: '0 auto 36px', lineHeight: '1.6' }}>
-            TrustLink replaces traditional labor friction with automated smart escrow deposits, verified AI matchmaking, direct candidate messaging, and instant financial settlement.
-          </p>
-
-          <div style={{ display: 'flex', gap: '16px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button className="btn-premium-primary" style={{ padding: '16px 32px', fontSize: '1.05rem', gap: '10px' }} onClick={() => navigate('/login')}>
-              Launch Seeker Protocol <ArrowRight size={18} />
-            </button>
-            <button className="action-btn secondary-btn" style={{ padding: '16px 32px', fontSize: '1.05rem', gap: '10px' }} onClick={() => navigate('/login')}>
-              <Building2 size={18} /> Enterprise Employer Sign In
-            </button>
-          </div>
-
-        </motion.div>
-      </section>
-
-      {/* STEP-BY-STEP WORKFLOW EXPLANATION */}
-      <section id="how-it-works" style={{ padding: '60px 5%', maxWidth: '1200px', margin: '0 auto', borderTop: '1px solid #1e293b' }}>
-        
-        <div style={{ textAlign: 'center', marginBottom: '50px' }}>
-          <h2 style={{ fontSize: '2.2rem', fontWeight: '800', margin: '0 0 12px', color: '#fff' }}>How TrustLink Protocol Works</h2>
-          <p style={{ color: '#94a3b8', margin: '0 auto', fontSize: '1rem', maxWidth: '600px' }}>
-            A transparent 4-step workflow connecting verified employers with skilled candidates.
-          </p>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '20px' }}>
-          
-          {/* Step 1 */}
-          <div className="card" style={{ padding: '28px' }}>
-            <div style={{ background: '#4f46e5', color: '#fff', width: '36px', height: '36px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', marginBottom: '16px' }}>1</div>
-            <h4 style={{ margin: '0 0 8px', color: '#fff', fontSize: '1.15rem' }}>Provider Posts Job Opening</h4>
-            <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.88rem', lineHeight: '1.6' }}>
-              Employer sets title, city, monthly salary, and required skills. Escrow margin requirements are auto-calculated.
-            </p>
-          </div>
-
-          {/* Step 2 */}
-          <div className="card" style={{ padding: '28px' }}>
-            <div style={{ background: '#06b6d4', color: '#fff', width: '36px', height: '36px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', marginBottom: '16px' }}>2</div>
-            <h4 style={{ margin: '0 0 8px', color: '#fff', fontSize: '1.15rem' }}>AI Skill Matchmaking</h4>
-            <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.88rem', lineHeight: '1.6' }}>
-              Candidates browse positions sorted by AI Match Score %. Employers invite top matches for interviews & 3-day trials.
-            </p>
-          </div>
-
-          {/* Step 3 */}
-          <div className="card" style={{ padding: '28px' }}>
-            <div style={{ background: '#10b981', color: '#fff', width: '36px', height: '36px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', marginBottom: '16px' }}>3</div>
-            <h4 style={{ margin: '0 0 8px', color: '#fff', fontSize: '1.15rem' }}>Escrow Security Handshake</h4>
-            <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.88rem', lineHeight: '1.6' }}>
-              Both employer and candidate deposit initial token commitments held in TrustLink's automated escrow vault.
-            </p>
-          </div>
-
-          {/* Step 4 */}
-          <div className="card" style={{ padding: '28px' }}>
-            <div style={{ background: '#f59e0b', color: '#fff', width: '36px', height: '36px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', marginBottom: '16px' }}>4</div>
-            <h4 style={{ margin: '0 0 8px', color: '#fff', fontSize: '1.15rem' }}>Live Operations & Payout</h4>
-            <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.88rem', lineHeight: '1.6' }}>
-              Parties communicate via live socket chat. Upon contract completion, payouts transfer automatically via Razorpay.
-            </p>
-          </div>
-
-        </div>
-      </section>
-
-      {/* PROVIDER JOB MANAGEMENT DEMO SHOWCASE */}
-      <section id="provider-demo" style={{ padding: '60px 5%', maxWidth: '1200px', margin: '0 auto', borderTop: '1px solid #1e293b' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.1fr', gap: '40px', alignItems: 'center' }}>
-          
+    <PublicLayout user={user}>
+      {/* Asymmetric Hero with Real Escrow Calculator */}
+      <section style={{ padding: '56px 0 64px', borderBottom: '1px solid var(--border-subtle)' }}>
+        <div className="container-wide grid-hero">
           <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#818cf8', fontSize: '0.85rem', fontWeight: '700', textTransform: 'uppercase', marginBottom: '12px' }}>
-              <Building2 size={16} /> Enterprise Job Management
+            <div
+              className="status-tag status-tag--teal"
+              style={{ marginBottom: '18px' }}
+            >
+              Workforce Agreements and Escrow Ledger
             </div>
-            <h2 style={{ fontSize: '2.4rem', fontWeight: '800', color: '#fff', margin: '0 0 16px', lineHeight: '1.2' }}>
-              Effortless Job Posting & Escrow Automation for Employers
-            </h2>
-            <p style={{ color: '#94a3b8', fontSize: '1rem', lineHeight: '1.6', marginBottom: '24px' }}>
-              Employers can post job openings in seconds with multi-select skill tagging, instant location matching, and automated financial escrow deposit previews.
+
+            <h1
+              style={{
+                fontSize: 'clamp(2rem, 4vw, 3.1rem)',
+                fontWeight: 800,
+                lineHeight: 1.12,
+                letterSpacing: '-0.03em',
+                margin: '0 0 18px',
+                color: 'var(--text-primary)',
+              }}
+            >
+              Written labor agreements with mutual escrow protection.
+            </h1>
+
+            <p
+              style={{
+                fontSize: '1.06rem',
+                color: 'var(--text-secondary)',
+                lineHeight: 1.65,
+                margin: '0 0 28px',
+                maxWidth: '56ch',
+              }}
+            >
+              TrustLink connects skilled workers and hiring businesses through structured job listings, optional 3-day trials, direct messaging, and equal Razorpay escrow deposits held against clear settlement rules.
             </p>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '12px', color: '#cbd5e1', fontSize: '0.92rem' }}>
-              <li style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <CheckCircle2 size={18} color="#10b981" /> <strong>Multi-Skill Tagging:</strong> Target precise worker qualifications.
-              </li>
-              <li style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <CheckCircle2 size={18} color="#10b981" /> <strong>Escrow Calculator Preview:</strong> Real-time breakdown of deposit split.
-              </li>
-              <li style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <CheckCircle2 size={18} color="#10b981" /> <strong>1-Click Trial Hiring:</strong> Initiate 3-day candidate trials with automated status tracking.
-              </li>
-            </ul>
+
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '28px' }}>
+              <button
+                type="button"
+                className="btn-primary btn-lg"
+                onClick={() => navigate(user ? '/dashboard' : '/login')}
+              >
+                <User size={18} />
+                {user ? 'Go to Dashboard' : 'Sign In as Seeker'}
+                <ArrowRight size={16} />
+              </button>
+              <button
+                type="button"
+                className="btn-primary btn-secondary btn-lg"
+                onClick={() => navigate(user ? '/dashboard' : '/login')}
+              >
+                <Building2 size={18} />
+                {user ? 'Manage Job Openings' : 'Sign In as Provider'}
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                gap: '12px',
+                paddingTop: '20px',
+                borderTop: '1px solid var(--border-subtle)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+                <Check size={16} color="var(--accent-primary)" />
+                <span>City and skill filtering</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+                <Check size={16} color="var(--accent-primary)" />
+                <span>Printable contract summary</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+                <Check size={16} color="var(--accent-primary)" />
+                <span>Real-time application chat</span>
+              </div>
+            </div>
           </div>
 
-          {/* Clean Interactive Mock Card */}
-          <div className="card" style={{ padding: '30px', background: '#0f172a', border: '1px solid #334155' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '16px', marginBottom: '20px' }}>
+          {/* Interactive Settlement & Deposit Calculator */}
+          <div className="surface-panel" style={{ padding: '24px' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '12px',
+                paddingBottom: '16px',
+                marginBottom: '18px',
+                borderBottom: '1px solid var(--border-subtle)',
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Briefcase size={20} color="#818cf8" />
-                <span style={{ fontWeight: '700', color: '#fff', fontSize: '1.05rem' }}>Provider Job Post Interface</span>
+                <FileText size={18} color="var(--accent-primary)" />
+                <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>
+                  Bond Escrow Calculator
+                </h2>
               </div>
-              <span style={{ fontSize: '0.75rem', background: 'rgba(16,185,129,0.15)', color: '#10b981', border: '1px solid #10b981', padding: '3px 10px', borderRadius: '12px', fontWeight: '700' }}>
-                LIVE PREVIEW
-              </span>
+              <span className="status-tag">Protocol Formula</span>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '0.88rem' }}>
+            <div className="grid-2" style={{ marginBottom: '18px' }}>
               <div>
-                <label style={{ color: '#94a3b8', fontSize: '0.78rem' }}>Position Title</label>
-                <div style={{ background: '#030712', border: '1px solid #1e293b', padding: '10px 14px', borderRadius: '10px', color: '#fff', fontWeight: '600', marginTop: '4px' }}>
-                  Industrial Plastic Molding Operator
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div>
-                  <label style={{ color: '#94a3b8', fontSize: '0.78rem' }}>City</label>
-                  <div style={{ background: '#030712', border: '1px solid #1e293b', padding: '10px 14px', borderRadius: '10px', color: '#fff', marginTop: '4px' }}>
-                    Mumbai
-                  </div>
-                </div>
-                <div>
-                  <label style={{ color: '#94a3b8', fontSize: '0.78rem' }}>Monthly Salary</label>
-                  <div style={{ background: '#030712', border: '1px solid #1e293b', padding: '10px 14px', borderRadius: '10px', color: '#fff', fontWeight: '700', marginTop: '4px' }}>
-                    ₹24,000 / month
-                  </div>
-                </div>
+                <label htmlFor="calc-salary" className="form-label">
+                  Monthly Salary (INR)
+                </label>
+                <input
+                  id="calc-salary"
+                  type="number"
+                  min={5000}
+                  max={200000}
+                  step={1000}
+                  className="form-input mono-num"
+                  value={sampleSalary}
+                  onChange={(e) => setSampleSalary(Math.max(0, Number(e.target.value) || 0))}
+                />
               </div>
 
-              {/* Deposit Box */}
-              <div style={{ background: 'rgba(79, 70, 229, 0.08)', border: '1px solid rgba(79, 70, 229, 0.3)', borderRadius: '12px', padding: '14px' }}>
-                <div style={{ color: '#818cf8', fontWeight: '700', fontSize: '0.82rem', marginBottom: '4px' }}>
-                  🔒 Auto Escrow Split: Employer ₹12,000 | Worker ₹6,000
+              <div>
+                <label htmlFor="calc-tenure" className="form-label">
+                  Contract Duration
+                </label>
+                <select
+                  id="calc-tenure"
+                  className="form-input"
+                  value={sampleMonths}
+                  onChange={(e) => setSampleMonths(Number(e.target.value))}
+                >
+                  <option value={3}>3 Months</option>
+                  <option value={6}>6 Months</option>
+                  <option value={12}>12 Months</option>
+                </select>
+              </div>
+            </div>
+
+            <div
+              className="surface-recessed"
+              style={{ padding: '14px 16px', marginBottom: '16px' }}
+            >
+              <div
+                style={{
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  color: 'var(--text-secondary)',
+                  marginBottom: '10px',
+                }}
+              >
+                Required Escrow Deposits ({sampleMonths} Month Tenure)
+              </div>
+              <div className="grid-2" style={{ gap: '12px' }}>
+                <div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                    Provider Deposit (50%)
+                  </div>
+                  <div className="mono-num" style={{ fontSize: '1.15rem', fontWeight: 600 }}>
+                    ₹{halfToken.toLocaleString()}
+                  </div>
                 </div>
-                <div style={{ color: '#94a3b8', fontSize: '0.76rem' }}>
-                  100% On-Chain Escrow Security • Instant Razorpay Payout
+                <div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                    Seeker Deposit (50%)
+                  </div>
+                  <div className="mono-num" style={{ fontSize: '1.15rem', fontWeight: 600 }}>
+                    ₹{halfToken.toLocaleString()}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.86rem' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  padding: '8px 0',
+                  borderBottom: '1px solid var(--border-subtle)',
+                }}
+              >
+                <span style={{ color: 'var(--text-secondary)' }}>On Completion (1.8x to Seeker)</span>
+                <span className="mono-num" style={{ fontWeight: 600, color: 'var(--status-success)' }}>
+                  Seeker ₹{completeSeekerPayout.toLocaleString()} / Provider ₹{completeProviderRemainder.toLocaleString()}
+                </span>
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  padding: '8px 0',
+                  borderBottom: '1px solid var(--border-subtle)',
+                }}
+              >
+                <span style={{ color: 'var(--text-secondary)' }}>Mutual Exit (0.8x refund each)</span>
+                <span className="mono-num" style={{ fontWeight: 600, color: 'var(--status-warning)' }}>
+                  ₹{mutualRefundEach.toLocaleString()} each
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0 0' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>Reported Breach (1.8x to Provider)</span>
+                <span className="mono-num" style={{ fontWeight: 600, color: 'var(--status-danger)' }}>
+                  Provider ₹{breachProviderRecovery.toLocaleString()} / Seeker ₹{breachSeekerRemainder.toLocaleString()}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Metric Counters Banner */}
-      <section style={{ borderTop: '1px solid #1e293b', borderBottom: '1px solid #1e293b', background: '#070d19', padding: '50px 5%' }}>
-        <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '30px', textAlign: 'center' }}>
-          <div>
-            <div style={{ fontSize: '2.5rem', fontWeight: '800', color: '#fff' }}>₹2.5M+</div>
-            <div style={{ color: '#94a3b8', fontSize: '0.88rem', marginTop: '4px' }}>Escrow Liquidity Vault</div>
+      {/* Structured 4-Stage Specification */}
+      <section style={{ padding: '56px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+        <div className="container-wide">
+          <div style={{ maxWidth: '640px', marginBottom: '32px' }}>
+            <h2 style={{ fontSize: '1.75rem', fontWeight: 800, letterSpacing: '-0.02em', margin: '0 0 8px' }}>
+              How hiring and escrow bonds operate
+            </h2>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.96rem' }}>
+              Every application moves through a tracked state machine from initial submission to final settlement.
+            </p>
           </div>
-          <div>
-            <div style={{ fontSize: '2.5rem', fontWeight: '800', color: '#fff' }}>99.8%</div>
-            <div style={{ color: '#94a3b8', fontSize: '0.88rem', marginTop: '4px' }}>Contract Settlement Rate</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '2.5rem', fontWeight: '800', color: '#fff' }}>&lt; 100ms</div>
-            <div style={{ color: '#94a3b8', fontSize: '0.88rem', marginTop: '4px' }}>Authentication Speed</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '2.5rem', fontWeight: '800', color: '#fff' }}>100%</div>
-            <div style={{ color: '#94a3b8', fontSize: '0.88rem', marginTop: '4px' }}>Verified Labor Contracts</div>
+
+          <div
+            className="surface-panel"
+            style={{ overflow: 'hidden' }}
+          >
+            {WORKFLOW_STAGES.map((item, idx) => (
+              <div
+                key={item.step}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '64px 1fr',
+                  gap: '16px',
+                  padding: '22px 24px',
+                  borderBottom:
+                    idx < WORKFLOW_STAGES.length - 1 ? '1px solid var(--border-subtle)' : 'none',
+                  alignItems: 'start',
+                }}
+              >
+                <div
+                  className="mono-num"
+                  style={{
+                    fontSize: '0.95rem',
+                    fontWeight: 600,
+                    color: 'var(--accent-primary)',
+                    paddingTop: '2px',
+                  }}
+                >
+                  {item.step}
+                </div>
+                <div>
+                  <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem', fontWeight: 700 }}>
+                    {item.title}
+                  </h3>
+                  <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.6 }}>
+                    {item.detail}
+                  </p>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer style={{ padding: '40px 5%', textAlign: 'center', color: '#64748b', fontSize: '0.88rem', borderTop: '1px solid #1e293b' }}>
-        <p style={{ margin: 0 }}>© 2026 TrustLink Protocol Inc. All rights reserved. Enterprise Security Guarantee Active.</p>
-      </footer>
+      {/* Settlement Schedule Table */}
+      <section style={{ padding: '56px 0' }}>
+        <div className="container-wide">
+          <div style={{ maxWidth: '640px', marginBottom: '24px' }}>
+            <h2 style={{ fontSize: '1.65rem', fontWeight: 800, letterSpacing: '-0.02em', margin: '0 0 8px' }}>
+              Bond settlement rules
+            </h2>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+              Settlement payouts are calculated directly from the initial half-salary deposits held in the bond record.
+            </p>
+          </div>
 
-    </div>
+          <div className="surface-panel table-wrap">
+            <table className="ledger-table">
+              <thead>
+                <tr>
+                  <th>Outcome</th>
+                  <th>Trigger</th>
+                  <th>Seeker Payout</th>
+                  <th>Provider Payout</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <span className="status-tag status-tag--success">Completed</span>
+                  </td>
+                  <td>Provider marks the contract completed at end of tenure.</td>
+                  <td className="mono-num" style={{ fontWeight: 600 }}>1.8x Seeker Deposit</td>
+                  <td className="mono-num">Remaining Pool (0.2x)</td>
+                </tr>
+                <tr>
+                  <td>
+                    <span className="status-tag status-tag--warning">Mutual Settlement</span>
+                  </td>
+                  <td>One party requests cancellation and the counterparty approves.</td>
+                  <td className="mono-num" style={{ fontWeight: 600 }}>0.8x Seeker Deposit</td>
+                  <td className="mono-num" style={{ fontWeight: 600 }}>0.8x Provider Deposit</td>
+                </tr>
+                <tr>
+                  <td>
+                    <span className="status-tag status-tag--danger">Breach Reported</span>
+                  </td>
+                  <td>Contract breach is recorded or resolved by an operations admin.</td>
+                  <td className="mono-num">Remaining Pool (0.2x)</td>
+                  <td className="mono-num" style={{ fontWeight: 600 }}>1.8x Provider Deposit</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </PublicLayout>
   );
 };
 

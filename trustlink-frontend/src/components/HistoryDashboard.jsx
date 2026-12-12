@@ -1,18 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { Calendar, Briefcase, Award, MessageSquare, Star, ArrowLeft } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Calendar, Briefcase, Award, Star, RefreshCw, AlertTriangle, X } from 'lucide-react';
 import { API_BASE_URL } from '../apiConfig';
 
 const API_BASE = API_BASE_URL;
 
 const QUESTION_LABELS = {
-  punctuality: '⏰ Punctuality',
-  quality: '🎯 Quality',
-  communication: '💬 Communication',
-  reliability: '🤝 Reliability',
-  overall: '⭐ Overall'
+  punctuality: 'Punctuality',
+  quality: 'Work Quality',
+  communication: 'Communication',
+  reliability: 'Reliability',
+  overall: 'Overall Rating',
+};
+
+const getStatusTagClass = (status) => {
+  if (status === 'COMPLETED') return 'status-tag--success';
+  if (status === 'BREACHED' || status === 'REJECTED') return 'status-tag--danger';
+  return 'status-tag--warning';
 };
 
 const HistoryDashboard = ({ user, role }) => {
@@ -20,194 +25,317 @@ const HistoryDashboard = ({ user, role }) => {
   const [bonds, setBonds] = useState([]);
   const [reviewModal, setReviewModal] = useState(null);
   const [reviewedApps, setReviewedApps] = useState(new Set());
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   const [metrics, setMetrics] = useState({
-    punctuality: 3, quality: 3, communication: 3, reliability: 3, overall: 3
+    punctuality: 3,
+    quality: 3,
+    communication: 3,
+    reliability: 3,
+    overall: 3,
   });
   const [comments, setComments] = useState('');
 
-  useEffect(() => {
+  const fetchHistory = useCallback(async () => {
     if (!user?._id) return;
+    setLoading(true);
+    setLoadError('');
     const path = role === 'provider' ? 'provider' : 'seeker';
-    
-    // Fetch apps & bonds in parallel
-    Promise.all([
-      axios.get(`${API_BASE}/applications/${path}/${user._id}`),
-      axios.get(`${API_BASE}/bonds/user/${user._id}`)
-    ]).then(([appRes, bondRes]) => {
-      // Show rejected/cancelled apps OR apps linked to Terminated Bonds
+    try {
+      const [appRes, bondRes] = await Promise.all([
+        axios.get(`${API_BASE}/applications/${path}/${user._id}`),
+        axios.get(`${API_BASE}/bonds/user/${user._id}`),
+      ]);
+
       const allApps = appRes.data;
       const allBonds = bondRes.data;
       setBonds(allBonds);
-      
+
       const terminationStatuses = ['MUTUALLY_CANCELLED', 'BREACHED', 'COMPLETED'];
-      const filtered = allApps.filter(a => {
+      const filtered = allApps.filter((a) => {
         if (['REJECTED', 'CANCELLED'].includes(a.status)) return true;
-        const b = allBonds.find(x => (x.applicationId?._id || x.applicationId)?.toString() === a._id.toString());
+        const b = allBonds.find(
+          (x) => (x.applicationId?._id || x.applicationId)?.toString() === a._id.toString()
+        );
         return b && terminationStatuses.includes(b.status);
       });
       setHistoryApps(filtered);
-    }).catch(console.error);
-  }, [user, role]);
+    } catch (err) {
+      setLoadError(err.response?.data?.message || 'Unable to load work history.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user?._id, role]);
+
+  useEffect(() => {
+    fetchHistory();
+  }, [fetchHistory]);
+
+  useEffect(() => {
+    if (!reviewModal) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setReviewModal(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [reviewModal]);
 
   const handleSubmitReview = async (e) => {
     e.preventDefault();
     if (!reviewModal) return;
+    setSubmittingReview(true);
     try {
-      const targetId = role === 'provider'
-        ? (reviewModal.seekerId?._id || reviewModal.seekerId)
-        : (reviewModal.providerId?._id || reviewModal.providerId);
+      const targetId =
+        role === 'provider'
+          ? reviewModal.seekerId?._id || reviewModal.seekerId
+          : reviewModal.providerId?._id || reviewModal.providerId;
 
       await axios.post(`${API_BASE}/reviews`, {
         applicationId: reviewModal._id,
         reviewerId: user._id,
         targetId,
         metrics,
-        comments
+        comments,
       });
 
-      toast.success("✅ Trust Review Submitted!");
-      setReviewedApps(prev => new Set([...prev, reviewModal._id]));
+      toast.success('Review submitted.');
+      setReviewedApps((prev) => new Set([...prev, reviewModal._id]));
       setReviewModal(null);
+      setComments('');
     } catch (err) {
-      toast.error("Failed to submit review.");
+      toast.error(err.response?.data?.message || 'Failed to submit review.');
+    } finally {
+      setSubmittingReview(false);
     }
-  };
-
-  const getSettlementColor = (status) => {
-    if (status === 'COMPLETED') return 'var(--success)';
-    if (status === 'BREACHED') return 'var(--error)';
-    return 'var(--warning)';
   };
 
   return (
     <div className="dashboard-content">
-      <div className="section-header" style={{ marginBottom: '40px' }}>
-        <div>
-          <h2 style={{ fontSize: '2.4rem', marginBottom: '8px' }}>Work History</h2>
-          <p style={{ color: 'var(--text-secondary)' }}>Review your past professional engagements and bond settlements.</p>
-        </div>
+      <div style={{ marginBottom: '24px' }}>
+        <h2 style={{ fontSize: '1.6rem', fontWeight: 800, margin: '0 0 6px', letterSpacing: '-0.02em' }}>
+          Work History
+        </h2>
+        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
+          Completed, settled, and closed engagements with final payout records.
+        </p>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        {historyApps.length === 0 ? (
-          <div className="card" style={{ padding: '60px', textAlign: 'center' }}>
-            <Briefcase size={48} style={{ opacity: 0.1, marginBottom: '20px' }}/>
-            <p style={{ color: 'var(--text-secondary)' }}>No history records found.</p>
+      {loadError && (
+        <div role="alert" className="callout-banner callout-banner--danger" style={{ marginBottom: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.9rem' }}>
+            <AlertTriangle size={18} />
+            <span>{loadError}</span>
           </div>
-        ) : historyApps.map((app, idx) => {
-          const bond = bonds.find(b => (b.applicationId?._id || b.applicationId)?.toString() === app._id.toString());
-          const alreadyReviewed = reviewedApps.has(app._id);
-          const status = bond?.status || app.status;
+          <button type="button" className="btn-primary btn-secondary btn-sm" onClick={fetchHistory}>
+            <RefreshCw size={14} /> Retry
+          </button>
+        </div>
+      )}
 
-          return (
-            <motion.div 
-              key={app._id} 
-              initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.1 }}
-              className="card" style={{ padding: '0', overflow: 'hidden' }}
-            >
-              <div style={{ padding: '30px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
-                <div style={{ flex: 1, minWidth: '300px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                    <h4 style={{ margin: 0, fontSize: '1.4rem' }}>{app.jobId?.title || 'Unknown Contract'}</h4>
-                    <span className="role-badge" style={{ 
-                      background: status === 'COMPLETED' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255,255,255,0.05)',
-                      color: status === 'COMPLETED' ? 'var(--success)' : 'var(--text-secondary)',
-                      borderColor: status === 'COMPLETED' ? 'var(--success)' : 'rgba(255,255,255,0.1)'
-                    }}>
-                      {status}
-                    </span>
-                  </div>
-                  
-                  <p style={{ margin: '15px 0', display: 'flex', gap: '20px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Calendar size={14}/> {new Date(app.createdAt).toLocaleDateString()}</span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Award size={14}/> ₹{app.jobId?.salary}/mo</span>
-                    <span>📍 {app.jobId?.city}</span>
-                  </p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {loading ? (
+          <div className="state-panel">
+            <RefreshCw size={22} className="spin" style={{ marginBottom: '10px', color: 'var(--accent-primary)' }} />
+            <p style={{ margin: 0, fontSize: '0.92rem' }}>Loading work history...</p>
+          </div>
+        ) : historyApps.length === 0 ? (
+          <div className="state-panel">
+            <Briefcase size={28} style={{ marginBottom: '10px', color: 'var(--text-muted)' }} />
+            <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+              No closed engagements yet
+            </h3>
+            <p style={{ margin: 0, fontSize: '0.88rem' }}>
+              Completed, cancelled, or breached contracts will appear here.
+            </p>
+          </div>
+        ) : (
+          historyApps.map((app) => {
+            const bond = bonds.find(
+              (b) => (b.applicationId?._id || b.applicationId)?.toString() === app._id.toString()
+            );
+            const alreadyReviewed = reviewedApps.has(app._id);
+            const status = bond?.status || app.status;
 
-                  {bond && (
-                    <div style={{ 
-                      marginTop: '20px', padding: '15px 20px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '16px', display: 'flex', gap: '30px' 
-                    }}>
-                      <div>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px' }}>Seeker Payout</div>
-                        <div style={{ fontSize: '1.1rem', fontWeight: '800', color: bond.seekerPayout > 0 ? 'var(--success)' : 'var(--text-primary)' }}>₹{bond.seekerPayout || 0}</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px' }}>Provider Payout</div>
-                        <div style={{ fontSize: '1.1rem', fontWeight: '800' }}>₹{bond.providerPayout || 0}</div>
-                      </div>
+            return (
+              <div key={app._id} className="surface-panel" style={{ padding: '20px 24px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '16px',
+                  }}
+                >
+                  <div style={{ flex: '1 1 320px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                      <h3 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 700 }}>
+                        {app.jobId?.title || 'Contract Position'}
+                      </h3>
+                      <span className={`status-tag ${getStatusTagClass(status)}`}>
+                        {status.replace(/_/g, ' ')}
+                      </span>
                     </div>
-                  )}
-                </div>
 
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  {bond && !alreadyReviewed && (
-                    <button 
-                      className="action-btn"
-                      onClick={() => setReviewModal(app)}
+                    <div
+                      style={{
+                        display: 'flex',
+                        gap: '18px',
+                        flexWrap: 'wrap',
+                        fontSize: '0.86rem',
+                        color: 'var(--text-secondary)',
+                      }}
                     >
-                      <Star size={18}/> Leave Review
-                    </button>
-                  )}
-                  {alreadyReviewed && (
-                    <span style={{ color: 'var(--success)', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Award size={18}/> Review Recorded
-                    </span>
-                  )}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <Calendar size={14} /> {new Date(app.createdAt).toLocaleDateString()}
+                      </span>
+                      <span className="mono-num" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <Award size={14} /> ₹{Number(app.jobId?.salary || 0).toLocaleString()}/month
+                      </span>
+                      <span>{app.jobId?.city || 'Location unspecified'}</span>
+                    </div>
+
+                    {bond && (
+                      <div
+                        className="surface-recessed"
+                        style={{
+                          marginTop: '14px',
+                          padding: '12px 16px',
+                          display: 'inline-flex',
+                          gap: '28px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700 }}>
+                            Seeker Payout
+                          </div>
+                          <div
+                            className="mono-num"
+                            style={{
+                              fontSize: '1rem',
+                              fontWeight: 700,
+                              color: bond.seekerPayout > 0 ? 'var(--status-success)' : 'var(--text-primary)',
+                            }}
+                          >
+                            ₹{Number(bond.seekerPayout || 0).toLocaleString()}
+                          </div>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700 }}>
+                            Provider Payout
+                          </div>
+                          <div className="mono-num" style={{ fontSize: '1rem', fontWeight: 700 }}>
+                            ₹{Number(bond.providerPayout || 0).toLocaleString()}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    {bond && !alreadyReviewed && (
+                      <button
+                        type="button"
+                        className="btn-primary btn-sm"
+                        onClick={() => setReviewModal(app)}
+                      >
+                        <Star size={15} /> Leave Review
+                      </button>
+                    )}
+                    {alreadyReviewed && (
+                      <span className="status-tag status-tag--success">Review Recorded</span>
+                    )}
+                  </div>
                 </div>
               </div>
-            </motion.div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
 
       {/* Review Modal */}
-      <AnimatePresence>
-        {reviewModal && (
-          <motion.div 
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000, padding: '20px' }}
-          >
-            <motion.div 
-              initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }}
-              className="card" style={{ width: '100%', maxWidth: '500px', padding: '40px' }}
-            >
-              <h3 style={{ fontSize: '1.8rem', marginBottom: '8px' }}>Trust Review</h3>
-              <p style={{ color: 'var(--text-secondary)', marginBottom: '30px' }}>Your feedback permanently affects the trust reputation of this partner.</p>
+      {reviewModal && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="review-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setReviewModal(null);
+          }}
+        >
+          <div className="modal-panel" style={{ maxWidth: '480px', padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <h3 id="review-modal-title" style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0 }}>
+                Submit Performance Review
+              </h3>
+              <button
+                type="button"
+                aria-label="Close review modal"
+                onClick={() => setReviewModal(null)}
+                style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: '0 0 20px' }}>
+              Rate each category from 1 to 5 based on this engagement.
+            </p>
 
-              <form onSubmit={handleSubmitReview} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                {Object.entries(QUESTION_LABELS).map(([key, label]) => (
-                  <div key={key}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                      <label style={{ fontSize: '0.9rem', fontWeight: '600' }}>{label}</label>
-                      <span style={{ color: 'var(--warning)', fontWeight: '800' }}>{metrics[key]} / 5</span>
-                    </div>
-                    <input 
-                      type="range" min="1" max="5" value={metrics[key]} 
-                      onChange={e => setMetrics({ ...metrics, [key]: parseInt(e.target.value) })}
-                      style={{ width: '100%', accentColor: 'var(--accent-blue)' }} 
-                    />
+            <form onSubmit={handleSubmitReview} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {Object.entries(QUESTION_LABELS).map(([key, label]) => (
+                <div key={key}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                    <label htmlFor={`metric-${key}`} style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+                      {label}
+                    </label>
+                    <span className="mono-num" style={{ color: 'var(--accent-primary)', fontWeight: 700, fontSize: '0.86rem' }}>
+                      {metrics[key]} / 5
+                    </span>
                   </div>
-                ))}
-
-                <div style={{ marginTop: '10px' }}>
-                  <label style={{ fontSize: '0.9rem', fontWeight: '600', display: 'block', marginBottom: '10px' }}>Comments</label>
-                  <textarea 
-                    className="form-input" placeholder="Professional feedback..." value={comments} onChange={e => setComments(e.target.value)}
-                    style={{ minHeight: '100px', resize: 'vertical' }}
+                  <input
+                    id={`metric-${key}`}
+                    type="range"
+                    min="1"
+                    max="5"
+                    value={metrics[key]}
+                    onChange={(e) => setMetrics({ ...metrics, [key]: parseInt(e.target.value, 10) })}
+                    style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
                   />
                 </div>
+              ))}
 
-                <div style={{ display: 'flex', gap: '12px', marginTop: '10px' }}>
-                  <button type="submit" className="action-btn" style={{ flex: 1 }}>Submit Trust Score</button>
-                  <button type="button" className="action-btn secondary-btn" onClick={() => setReviewModal(null)}>Cancel</button>
-                </div>
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              <div>
+                <label htmlFor="review-comments" className="form-label">Comments</label>
+                <textarea
+                  id="review-comments"
+                  className="form-input"
+                  placeholder="Add notes about reliability, communication, or completion..."
+                  value={comments}
+                  onChange={(e) => setComments(e.target.value)}
+                  style={{ minHeight: '88px', resize: 'vertical' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
+                <button type="submit" className="btn-primary" style={{ flex: 1 }} disabled={submittingReview}>
+                  {submittingReview ? 'Submitting...' : 'Submit Review'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary btn-secondary"
+                  onClick={() => setReviewModal(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

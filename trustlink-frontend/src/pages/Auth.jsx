@@ -1,32 +1,40 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { useNavigate } from 'react-router-dom';
-import { ShieldCheck, Mail, Lock, ArrowRight, Sparkles, Building, User } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Building2, Lock, Mail, ShieldCheck, User, AlertCircle } from 'lucide-react';
 import '../MainDashboard.css';
 import { API_BASE_URL } from '../apiConfig';
 
-const Auth = ({ user, setUser, role, setRole }) => {
+const ROLES = [
+  { key: 'seeker', label: 'Seeker', icon: User, hint: 'Find verified jobs and manage work agreements' },
+  { key: 'provider', label: 'Provider', icon: Building2, hint: 'Post openings, review candidates, and fund bonds' },
+  { key: 'admin', label: 'Admin', icon: ShieldCheck, hint: 'Inspect escrow ledger and resolve disputes' },
+];
+
+const Auth = ({ setUser, role, setRole }) => {
   const [isSignup, setIsSignup] = useState(false);
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState('');
   const navigate = useNavigate();
 
   const handleSignup = async (e) => {
     e.preventDefault();
+    setFormError('');
     setLoading(true);
     try {
       const res = await axios.post(`${API_BASE_URL}/auth/signup`, {
-        email: formData.email,
+        email: formData.email.trim(),
         password: formData.password,
-        role: role
+        role,
       });
-      toast.success(res.data.message || "Account Created! Please Login.");
+      toast.success(res.data.message || 'Account created. Please sign in.');
       setIsSignup(false);
     } catch (err) {
-      console.error("Signup Error:", err);
-      toast.error(err.response?.data?.message || "Signup Failed");
+      const msg = err.response?.data?.message || 'Unable to create account. Check your details and try again.';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -34,116 +42,208 @@ const Auth = ({ user, setUser, role, setRole }) => {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    setFormError('');
     setLoading(true);
     try {
       const res = await axios.post(`${API_BASE_URL}/auth/login`, {
-        email: formData.email,
+        email: formData.email.trim(),
         password: formData.password,
-        role: role
+        role,
       });
       setUser(res.data.user);
-      toast.success("Welcome back to TrustLink!");
+      toast.success('Signed in to TrustLink.');
       navigate('/dashboard');
     } catch (err) {
-      console.error("Login Error:", err);
-      toast.error(err.response?.data?.message || "Invalid Email or Password");
+      const msg = err.response?.data?.message || 'Invalid email, password, or selected role.';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   };
 
+  const activeRoleMeta = ROLES.find((r) => r.key === role) || ROLES[0];
+
   return (
-    <div className="auth-wrapper" style={{ minHeight: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', background: '#030712', padding: '20px' }}>
-      
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }} 
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        style={{ width: '100%', maxWidth: '440px', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '20px', padding: '40px', boxShadow: '0 15px 40px rgba(0,0,0,0.5)' }}
+    <div className="page-shell">
+      <header className="site-header">
+        <div className="container-wide site-header-inner">
+          <Link to="/" className="brand-link">
+            <span className="brand-mark" aria-hidden="true">
+              <ShieldCheck size={19} />
+            </span>
+            <span className="brand-name">TrustLink</span>
+          </Link>
+          <Link to="/" className="btn-primary btn-secondary btn-sm">
+            <ArrowLeft size={15} /> Back to Home
+          </Link>
+        </div>
+      </header>
+
+      <main
+        style={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '36px 16px',
+        }}
       >
-        {/* Brand Header */}
-        <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-          <h1 style={{ fontSize: '2.4rem', fontWeight: '800', margin: '0 0 6px', letterSpacing: '-0.03em', color: '#ffffff' }}>
-            TrustLink
-          </h1>
-          <p style={{ color: '#94a3b8', fontSize: '0.9rem', margin: 0, fontWeight: '500' }}>
-            Next-Gen Labor Protocol & Escrow Guarantee
-          </p>
-        </div>
-
-        {/* Role Selector Tabs */}
-        <div style={{ display: 'flex', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '4px', marginBottom: '30px' }}>
-          <button 
-            type="button"
-            onClick={() => setRole('seeker')} 
-            style={{ flex: 1, padding: '11px', borderRadius: '12px', border: 'none', background: role === 'seeker' ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : 'transparent', color: role === 'seeker' ? '#fff' : '#94a3b8', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.3s ease', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-          >
-            <User size={15} /> Seeker
-          </button>
-          <button 
-            type="button"
-            onClick={() => setRole('provider')} 
-            style={{ flex: 1, padding: '11px', borderRadius: '12px', border: 'none', background: role === 'provider' ? 'linear-gradient(135deg, #059669, #10b981)' : 'transparent', color: role === 'provider' ? '#fff' : '#94a3b8', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.3s ease', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-          >
-            <Building size={15} /> Provider
-          </button>
-          <button 
-            type="button"
-            onClick={() => setRole('admin')} 
-            style={{ flex: 1, padding: '11px', borderRadius: '12px', border: 'none', background: role === 'admin' ? 'linear-gradient(135deg, #7c3aed, #a855f7)' : 'transparent', color: role === 'admin' ? '#fff' : '#94a3b8', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.3s ease', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-          >
-            <Sparkles size={15} /> Admin
-          </button>
-        </div>
-
-        <form onSubmit={isSignup ? handleSignup : handleLogin}>
-          <div style={{ marginBottom: '18px', position: 'relative' }}>
-            <Mail size={18} style={{ position: 'absolute', left: '18px', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }}/>
-            <input 
-              type="email" 
-              placeholder="Email Address" 
-              required 
-              className="form-input-premium" 
-              style={{ paddingLeft: '50px' }}
-              value={formData.email} 
-              onChange={e => setFormData({...formData, email: e.target.value})}
-            />
+        <div
+          className="surface-panel"
+          style={{ width: '100%', maxWidth: '460px', padding: '32px' }}
+        >
+          <div style={{ marginBottom: '24px' }}>
+            <h1 style={{ fontSize: '1.65rem', fontWeight: 800, margin: '0 0 6px', letterSpacing: '-0.02em' }}>
+              {isSignup ? 'Create a TrustLink account' : 'Sign in to TrustLink'}
+            </h1>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+              Select your workspace role and enter your credentials.
+            </p>
           </div>
 
-          <div style={{ marginBottom: '28px', position: 'relative' }}>
-            <Lock size={18} style={{ position: 'absolute', left: '18px', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }}/>
-            <input 
-              type="password" 
-              placeholder="Secure Password" 
-              required 
-              className="form-input-premium" 
-              style={{ paddingLeft: '50px' }}
-              value={formData.password} 
-              onChange={e => setFormData({...formData, password: e.target.value})}
-            />
+          {/* Role Selector */}
+          <div style={{ marginBottom: '22px' }}>
+            <span className="form-label" id="role-group-label">Account Role</span>
+            <div
+              role="radiogroup"
+              aria-labelledby="role-group-label"
+              className="subtab-group"
+              style={{ display: 'flex', width: '100%', marginBottom: '8px' }}
+            >
+              {ROLES.map((item) => {
+                const IconComp = item.icon;
+                const selected = role === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`subtab-btn ${selected ? 'active' : ''}`}
+                    style={{ flex: 1, justifyContent: 'center' }}
+                    onClick={() => {
+                      setRole(item.key);
+                      setFormError('');
+                    }}
+                  >
+                    <IconComp size={15} />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              {activeRoleMeta.hint}
+            </p>
           </div>
 
-          <button 
-            type="submit" 
-            className="btn-premium-primary" 
-            style={{ width: '100%', padding: '16px', borderRadius: '14px', fontSize: '1rem' }} 
-            disabled={loading}
-          >
-            {loading ? 'Authenticating...' : (isSignup ? 'Create Secure Account' : 'Sign In')} 
-            <ArrowRight size={18} style={{ marginLeft: '8px' }}/>
-          </button>
+          {formError && (
+            <div
+              role="alert"
+              className="callout-banner callout-banner--danger"
+              style={{ marginBottom: '18px', padding: '12px 14px', fontSize: '0.86rem' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <AlertCircle size={16} style={{ flexShrink: 0 }} />
+                <span>{formError}</span>
+              </div>
+            </div>
+          )}
 
-          <p 
-            style={{ textAlign: 'center', marginTop: '25px', fontSize: '0.88rem', color: '#94a3b8', cursor: 'pointer', transition: '0.2s' }}
-            onClick={() => setIsSignup(!isSignup)}
+          <form onSubmit={isSignup ? handleSignup : handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div>
+              <label htmlFor="auth-email" className="form-label">Email Address</label>
+              <div style={{ position: 'relative' }}>
+                <Mail
+                  size={17}
+                  aria-hidden="true"
+                  style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+                />
+                <input
+                  id="auth-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="name@company.com"
+                  className="form-input"
+                  style={{ paddingLeft: '40px' }}
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="auth-password" className="form-label">Password</label>
+              <div style={{ position: 'relative' }}>
+                <Lock
+                  size={17}
+                  aria-hidden="true"
+                  style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+                />
+                <input
+                  id="auth-password"
+                  type="password"
+                  required
+                  autoComplete={isSignup ? 'new-password' : 'current-password'}
+                  placeholder="Enter your password"
+                  className="form-input"
+                  style={{ paddingLeft: '40px' }}
+                  value={formData.password}
+                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="btn-primary btn-lg"
+              style={{ width: '100%', marginTop: '4px' }}
+              disabled={loading}
+            >
+              {loading
+                ? (isSignup ? 'Creating Account...' : 'Signing In...')
+                : (isSignup ? 'Create Account' : 'Sign In')}
+              {!loading && <ArrowRight size={17} />}
+            </button>
+          </form>
+
+          <div
+            style={{
+              marginTop: '20px',
+              paddingTop: '18px',
+              borderTop: '1px solid var(--border-subtle)',
+              textAlign: 'center',
+              fontSize: '0.88rem',
+              color: 'var(--text-secondary)',
+            }}
           >
-            {isSignup ? "Already registered? Sign In" : "New to TrustLink? Create an Account"}
-          </p>
-        </form>
-      </motion.div>
+            {isSignup ? 'Already have an account?' : 'Need a new account?'}{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setIsSignup(!isSignup);
+                setFormError('');
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                color: 'var(--accent-primary)',
+                fontWeight: 700,
+                cursor: 'pointer',
+                textDecoration: 'underline',
+                fontSize: '0.88rem',
+              }}
+            >
+              {isSignup ? 'Sign In' : 'Create Account'}
+            </button>
+          </div>
+        </div>
+      </main>
     </div>
   );
 };
 
 export default Auth;
-

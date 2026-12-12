@@ -1,8 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { LayoutGrid, PlusCircle, Users, Activity, Wallet, AlertCircle, CheckCircle2, DollarSign, ShieldCheck, UserCheck, Clock, Award, ArrowUpRight, MessageSquare, FileText } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import {
+  LayoutGrid,
+  PlusCircle,
+  Users,
+  Activity,
+  Wallet,
+  ShieldCheck,
+  UserCheck,
+  MessageSquare,
+  FileText,
+  AlertTriangle,
+  RefreshCw,
+} from 'lucide-react';
 import ProviderJobForm from './ProviderJobForm';
 import { API_BASE_URL } from '../apiConfig';
 import ChatModal from './ChatModal';
@@ -10,11 +21,19 @@ import ContractModal from './ContractModal';
 
 const API_BASE = API_BASE_URL;
 
-const ProviderDashboard = ({ user, socket }) => {
-  const [activeTab, setActiveTab] = useState('applications'); // 'post' | 'jobs' | 'applications' | 'transactions'
+const getStatusTagClass = (status) => {
+  if (['HIRED', 'COMPLETED', 'ACTIVE', 'OPEN'].includes(status)) return 'status-tag--success';
+  if (['BOND_PENDING', 'TRIAL_STARTED', 'MUTUAL_CANCEL_REQ_PROVIDER', 'MUTUAL_CANCEL_REQ_SEEKER'].includes(status)) {
+    return 'status-tag--warning';
+  }
+  if (['BREACHED', 'REJECTED'].includes(status)) return 'status-tag--danger';
+  return 'status-tag--info';
+};
+
+const ProviderDashboard = ({ user, socket, onNavigateTab }) => {
+  const [activeTab, setActiveTab] = useState('applications');
   const [providerApps, setProviderApps] = useState([]);
-  const [allApps, setAllApps] = useState([]); 
-  const [loading, setLoading] = useState(false);
+  const [payingAppId, setPayingAppId] = useState(null);
   const [myJobs, setMyJobs] = useState([]);
   const [bonds, setBonds] = useState([]);
   const [bondMap, setBondMap] = useState({});
@@ -22,20 +41,63 @@ const ProviderDashboard = ({ user, socket }) => {
   const [isContractOpen, setIsContractOpen] = useState(false);
   const [selectedApp, setSelectedApp] = useState(null);
 
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
   const isProfileComplete = () => {
     const p = user?.profile;
     return !!(p?.companyName && p?.phone && p?.city);
   };
 
+  const fetchMyJobs = useCallback(async () => {
+    if (!user?._id) return;
+    const res = await axios.get(`${API_BASE}/jobs/me/${user._id}`);
+    setMyJobs(res.data);
+  }, [user?._id]);
+
+  const fetchProviderApps = useCallback(async () => {
+    if (!user?._id) return;
+    const [appsRes, bondsRes] = await Promise.all([
+      axios.get(`${API_BASE}/applications/provider/${user._id}`),
+      axios.get(`${API_BASE}/bonds/user/${user._id}`),
+    ]);
+    const all = appsRes.data;
+    setProviderApps(all.filter((a) => !['CANCELLED', 'REJECTED'].includes(a.status)));
+    setBonds(bondsRes.data);
+    const map = {};
+    bondsRes.data.forEach((b) => {
+      const appId = b.applicationId?._id || b.applicationId;
+      if (appId) map[appId.toString()] = b;
+    });
+    setBondMap(map);
+  }, [user?._id]);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      await Promise.all([fetchMyJobs(), fetchProviderApps()]);
+    } catch (err) {
+      setLoadError(err.response?.data?.message || 'Unable to load provider workspace data.');
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchMyJobs, fetchProviderApps]);
+
   useEffect(() => {
-    if (user) { fetchMyJobs(); fetchProviderApps(); }
-  }, [user]);
+    if (user) {
+      loadAll();
+    }
+  }, [user, loadAll]);
 
   useEffect(() => {
     if (!socket) return;
-    const refresh = () => { fetchProviderApps(); fetchMyJobs(); };
+    const refresh = () => {
+      fetchProviderApps();
+      fetchMyJobs();
+    };
     const handleBondResolved = (data) => {
-      toast.success(`Bond Settled! ₹${data.payout}`);
+      toast.success(`Bond settled. Payout: ₹${data.payout}`);
       refresh();
     };
     socket.on('NEW_APPLICATION', refresh);
@@ -48,62 +110,43 @@ const ProviderDashboard = ({ user, socket }) => {
       socket.off('BOND_RESOLVED', handleBondResolved);
       socket.off('BOND_UPDATED', refresh);
     };
-  }, [socket]);
-
-  const fetchMyJobs = async () => {
-    if (!user?._id) return;
-    try {
-      const res = await axios.get(`${API_BASE}/jobs/me/${user._id}`);
-      setMyJobs(res.data);
-    } catch (err) { console.error(err); }
-  };
-
-  const fetchProviderApps = async () => {
-    if (!user?._id) return;
-    try {
-      const [appsRes, bondsRes] = await Promise.all([
-        axios.get(`${API_BASE}/applications/provider/${user._id}`),
-        axios.get(`${API_BASE}/bonds/user/${user._id}`)
-      ]);
-      const all = appsRes.data;
-      setAllApps(all);
-      setProviderApps(all.filter(a => !['CANCELLED', 'REJECTED'].includes(a.status)));
-      setBonds(bondsRes.data);
-      const map = {};
-      bondsRes.data.forEach(b => {
-        const appId = b.applicationId?._id || b.applicationId;
-        if (appId) map[appId.toString()] = b;
-      });
-      setBondMap(map);
-    } catch (err) { console.error(err); }
-  };
+  }, [socket, fetchProviderApps, fetchMyJobs]);
 
   const updateAppStatus = async (appId, newStatus, extraData = {}) => {
     try {
       await axios.patch(`${API_BASE}/applications/${appId}/status`, { status: newStatus, ...extraData });
-      toast.success('Status Updated');
+      toast.success('Application status updated.');
       fetchProviderApps();
-    } catch (err) { toast.error('Failed to update status'); }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update status.');
+    }
   };
 
   const initiateRazorpayBond = async (app) => {
     if (!isProfileComplete()) {
-      return toast.error('⚠️ Complete Company Profile first!');
+      toast.error('Complete your Company Profile before initiating a bond deposit.');
+      return;
     }
-    setLoading(true);
+    setPayingAppId(app._id);
     try {
       const { data: config } = await axios.get(`${API_BASE}/bonds/config`);
       const providerEscrow = Math.round((app.jobId?.salary || 0) * 0.5);
 
       const { data: order } = await axios.post(`${API_BASE}/bonds/create-order`, {
-        amount: providerEscrow, bondId: app._id
+        amount: providerEscrow,
+        bondId: app._id,
       });
+
+      if (!window.Razorpay) {
+        toast.error('Payment gateway script did not load. Please refresh the page.');
+        return;
+      }
 
       const options = {
         key: config.key,
         amount: order.amount,
-        name: "TrustLink Escrow",
-        description: `Provider Deposit — ₹${providerEscrow}`,
+        name: 'TrustLink Escrow',
+        description: `Provider Deposit: ₹${providerEscrow}`,
         order_id: order.id,
         handler: async (response) => {
           await axios.post(`${API_BASE}/bonds/generate`, {
@@ -112,287 +155,463 @@ const ProviderDashboard = ({ user, socket }) => {
             providerId: user._id,
             monthlySalary: app.jobId?.salary,
             bondDurationMonths: app.jobId?.bondDurationMonths || 6,
-            razorpayPaymentId: response.razorpay_payment_id
+            razorpayPaymentId: response.razorpay_payment_id,
           });
-          toast.success('✅ Deposit Confirmed!');
+          toast.success('Provider deposit confirmed. Waiting for seeker deposit.');
           fetchProviderApps();
         },
-        theme: { color: "#6366f1" }
+        theme: { color: '#0F5C4D' },
       };
       new window.Razorpay(options).open();
-    } catch (err) { toast.error("Payment failed"); } finally { setLoading(false); }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Payment initiation failed.');
+    } finally {
+      setPayingAppId(null);
+    }
   };
 
   const resolveBond = async (applicationId, resolutionType) => {
     try {
       await axios.post(`${API_BASE}/bonds/resolve`, { applicationId, resolutionType });
-      toast.success("Action sent!");
+      toast.success('Settlement action submitted.');
       fetchProviderApps();
-    } catch (err) { toast.error("Action failed"); }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Settlement action failed.');
+    }
   };
 
-  // KPI Metrics
   const totalJobsCount = myJobs.length;
-  const activeBondsCount = bonds.filter(b => b.status === 'ACTIVE').length;
-  const totalEscrowDeposited = bonds.reduce((s,b) => s + (b.providerEscrowContribution || 0), 0);
+  const activeBondsCount = bonds.filter((b) => b.status === 'ACTIVE').length;
+  const totalEscrowDeposited = bonds.reduce((s, b) => s + (b.providerEscrowContribution || 0), 0);
 
   return (
     <div className="dashboard-content">
-      
-      {/* KPI Cards Header */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '20px', marginBottom: '32px' }}>
-        
-        <div className="card card-glow" style={{ padding: '24px 28px', borderTop: '4px solid #6366f1' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#818cf8', marginBottom: '8px' }}>
-            <LayoutGrid size={20} />
-            <span style={{ fontSize: '0.8rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Total Job Postings</span>
+      {!isProfileComplete() && (
+        <div className="callout-banner callout-banner--warning" style={{ marginBottom: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <AlertTriangle size={19} style={{ flexShrink: 0 }} />
+            <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.45 }}>
+              <strong>Company profile incomplete:</strong> Add your company name, contact phone, and city before initiating escrow deposits.
+            </p>
           </div>
-          <div style={{ fontSize: '2.4rem', fontWeight: '800', fontFamily: 'Outfit', color: '#ffffff' }}>
+          {onNavigateTab && (
+            <button
+              type="button"
+              className="btn-primary btn-amber btn-sm"
+              onClick={() => onNavigateTab('profile')}
+            >
+              Complete Profile
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* KPI Summary */}
+      <div className="grid-kpi" style={{ marginBottom: '24px' }}>
+        <div className="surface-panel" style={{ padding: '20px', borderLeft: '4px solid var(--accent-primary)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <LayoutGrid size={17} color="var(--accent-primary)" />
+            <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Job Postings
+            </span>
+          </div>
+          <div className="mono-num" style={{ fontSize: '1.9rem', fontWeight: 700 }}>
             {totalJobsCount}
           </div>
         </div>
 
-        <div className="card card-glow" style={{ padding: '24px 28px', borderTop: '4px solid #10b981' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#10b981', marginBottom: '8px' }}>
-            <Activity size={20} />
-            <span style={{ fontSize: '0.8rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Active Escrow Bonds</span>
+        <div className="surface-panel" style={{ padding: '20px', borderLeft: '4px solid var(--status-success)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <Activity size={17} color="var(--status-success)" />
+            <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Active Bonds
+            </span>
           </div>
-          <div style={{ fontSize: '2.4rem', fontWeight: '800', fontFamily: 'Outfit', color: '#ffffff' }}>
+          <div className="mono-num" style={{ fontSize: '1.9rem', fontWeight: 700 }}>
             {activeBondsCount}
           </div>
         </div>
 
-        <div className="card card-glow" style={{ padding: '24px 28px', borderTop: '4px solid #38bdf8' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#38bdf8', marginBottom: '8px' }}>
-            <Wallet size={20} />
-            <span style={{ fontSize: '0.8rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Total Escrow Pool</span>
+        <div className="surface-panel" style={{ padding: '20px', borderLeft: '4px solid var(--status-info)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <Wallet size={17} color="var(--status-info)" />
+            <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Total Escrow Committed
+            </span>
           </div>
-          <div style={{ fontSize: '2.4rem', fontWeight: '800', fontFamily: 'Outfit', color: '#ffffff' }}>
+          <div className="mono-num" style={{ fontSize: '1.9rem', fontWeight: 700 }}>
             ₹{totalEscrowDeposited.toLocaleString()}
           </div>
         </div>
-
       </div>
 
-      {/* Navigation Sub-Tabs */}
-      <div style={{ display: 'flex', gap: '10px', marginBottom: '30px', flexWrap: 'wrap' }}>
+      {/* Sub-Tabs */}
+      <div className="subtab-group" role="tablist" aria-label="Provider views">
         {[
           { key: 'post', label: 'Post New Job', icon: PlusCircle },
-          { key: 'jobs', label: `My Job Openings (${myJobs.length})`, icon: LayoutGrid },
+          { key: 'jobs', label: `My Openings (${myJobs.length})`, icon: LayoutGrid },
           { key: 'applications', label: `Candidates (${providerApps.length})`, icon: Users },
-          { key: 'transactions', label: 'Escrow Transactions', icon: Wallet },
-        ].map(tab => {
+          { key: 'transactions', label: 'Escrow Ledger', icon: Wallet },
+        ].map((tab) => {
           const IconComp = tab.icon;
           const isActive = activeTab === tab.key;
           return (
             <button
               key={tab.key}
               type="button"
-              className={`action-btn ${isActive ? '' : 'secondary-btn'}`}
-              style={{ padding: '10px 20px', fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '8px', borderRadius: '14px' }}
+              role="tab"
+              aria-selected={isActive}
+              className={`subtab-btn ${isActive ? 'active' : ''}`}
               onClick={() => setActiveTab(tab.key)}
             >
-              <IconComp size={16} />
+              <IconComp size={15} />
               {tab.label}
             </button>
           );
         })}
       </div>
 
-      <AnimatePresence mode="wait">
-        <motion.div
-           key={activeTab} 
-           initial={{ opacity: 0, y: 10 }} 
-           animate={{ opacity: 1, y: 0 }} 
-           exit={{ opacity: 0, y: -10 }} 
-           transition={{ duration: 0.2 }}
-        >
-          {activeTab === 'post' && (
-            <div className="card card-glow" style={{ padding: '40px' }}>
-               <ProviderJobForm user={user} onJobPosted={() => { fetchMyJobs(); setActiveTab('jobs'); }} />
-            </div>
-          )}
+      {loadError && (
+        <div role="alert" className="callout-banner callout-banner--danger" style={{ marginBottom: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.9rem' }}>
+            <AlertTriangle size={18} />
+            <span>{loadError}</span>
+          </div>
+          <button type="button" className="btn-primary btn-secondary btn-sm" onClick={loadAll}>
+            <RefreshCw size={14} /> Retry
+          </button>
+        </div>
+      )}
 
-          {activeTab === 'jobs' && (
-            <div style={{ display: 'grid', gap: '16px' }}>
-              {myJobs.length === 0 ? (
-                <div className="card" style={{ padding: '40px', textAlign: 'center', color: '#94a3b8' }}>
-                  <LayoutGrid size={36} color="#6366f1" style={{ marginBottom: '12px', opacity: 0.8 }} />
-                  <p style={{ margin: 0, fontSize: '0.88rem' }}>No job openings posted yet. Click <strong>Post New Job</strong> to start hiring.</p>
+      {activeTab === 'post' && (
+        <div className="surface-panel" style={{ padding: '28px' }}>
+          <ProviderJobForm
+            user={user}
+            onJobPosted={() => {
+              fetchMyJobs();
+              setActiveTab('jobs');
+            }}
+          />
+        </div>
+      )}
+
+      {activeTab === 'jobs' && (
+        <div style={{ display: 'grid', gap: '14px' }}>
+          {loading ? (
+            <div className="state-panel">
+              <RefreshCw size={22} className="spin" style={{ marginBottom: '10px', color: 'var(--accent-primary)' }} />
+              <p style={{ margin: 0, fontSize: '0.92rem' }}>Loading job openings...</p>
+            </div>
+          ) : myJobs.length === 0 ? (
+            <div className="state-panel">
+              <LayoutGrid size={28} style={{ marginBottom: '10px', color: 'var(--text-muted)' }} />
+              <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+                No job openings posted
+              </h3>
+              <p style={{ margin: '0 0 16px', fontSize: '0.88rem' }}>
+                Create your first job opening to start receiving candidate applications.
+              </p>
+              <button type="button" className="btn-primary btn-sm" onClick={() => setActiveTab('post')}>
+                <PlusCircle size={15} /> Post New Job
+              </button>
+            </div>
+          ) : (
+            myJobs.map((job) => (
+              <div
+                key={job._id}
+                className="surface-panel"
+                style={{
+                  padding: '20px 24px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '14px',
+                }}
+              >
+                <div>
+                  <h3 style={{ margin: '0 0 6px', fontSize: '1.1rem', fontWeight: 700 }}>{job.title}</h3>
+                  <p className="mono-num" style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+                    {job.city} | ₹{Number(job.salary || 0).toLocaleString()}/month | {job.bondDurationMonths || 6} months
+                  </p>
                 </div>
-              ) : (
-                myJobs.map(job => (
-                  <div key={job._id} className="card card-glow" style={{ padding: '24px 28px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-                    <div>
-                      <h4 style={{ margin: '0 0 6px', fontSize: '1.2rem', fontFamily: 'Outfit', color: '#fff' }}>{job.title}</h4>
-                      <p style={{ margin: 0, fontSize: '0.88rem', color: '#94a3b8' }}>
-                        📍 {job.city} • ₹{job.salary}/month • {job.bondDurationMonths || 6} Months Protocol
+                <span className={`status-tag ${getStatusTagClass(job.status)}`}>{job.status}</span>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {activeTab === 'applications' && (
+        <div style={{ display: 'grid', gap: '14px' }}>
+          {loading ? (
+            <div className="state-panel">
+              <RefreshCw size={22} className="spin" style={{ marginBottom: '10px', color: 'var(--accent-primary)' }} />
+              <p style={{ margin: 0, fontSize: '0.92rem' }}>Loading candidate applications...</p>
+            </div>
+          ) : providerApps.length === 0 ? (
+            <div className="state-panel">
+              <Users size={28} style={{ marginBottom: '10px', color: 'var(--text-muted)' }} />
+              <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+                No candidate applications yet
+              </h3>
+              <p style={{ margin: 0, fontSize: '0.88rem' }}>
+                Applications will appear here as seekers apply to your open positions.
+              </p>
+            </div>
+          ) : (
+            providerApps.map((app) => {
+              const bond = bondMap[app._id?.toString()];
+              const depositAmount = Math.round((app.jobId?.salary || 0) * 0.5);
+
+              return (
+                <div key={app._id} className="surface-panel" style={{ padding: '20px 24px' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      flexWrap: 'wrap',
+                      gap: '16px',
+                    }}
+                  >
+                    <div style={{ flex: '1 1 300px' }}>
+                      <h3 style={{ margin: '0 0 6px', fontSize: '1.1rem', fontWeight: 700 }}>
+                        {app.jobId?.title}
+                      </h3>
+                      <p
+                        style={{
+                          margin: '0 0 12px',
+                          fontSize: '0.9rem',
+                          color: 'var(--accent-primary)',
+                          fontWeight: 600,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                        }}
+                      >
+                        <UserCheck size={16} />
+                        {app.seekerId?.profile?.fullName || app.seekerId?.email}
                       </p>
-                    </div>
-                    <span className="role-badge" style={{ background: job.status === 'OPEN' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.05)', color: job.status === 'OPEN' ? '#10b981' : '#94a3b8', border: job.status === 'OPEN' ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.1)' }}>
-                      {job.status}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-
-          {activeTab === 'applications' && (
-            <div style={{ display: 'grid', gap: '16px' }}>
-              {providerApps.length === 0 ? (
-                <div className="card" style={{ padding: '40px', textAlign: 'center', color: '#94a3b8' }}>
-                  <Users size={36} color="#6366f1" style={{ marginBottom: '12px', opacity: 0.8 }} />
-                  <p style={{ margin: 0, fontSize: '0.88rem' }}>No candidate applications received yet.</p>
-                </div>
-              ) : (
-                providerApps.map(app => {
-                  const bond = bondMap[app._id?.toString()];
-                  return (
-                    <div key={app._id} className="card card-glow" style={{ padding: '26px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '20px' }}>
-                        <div style={{ flex: 1 }}>
-                          <h4 style={{ margin: '0 0 6px', fontSize: '1.2rem', fontFamily: 'Outfit', color: '#fff' }}>{app.jobId?.title}</h4>
-                          <p style={{ margin: '0 0 10px', fontSize: '0.92rem', color: '#818cf8', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <UserCheck size={16} /> Candidate: {app.seekerId?.profile?.fullName || app.seekerId?.email}
-                          </p>
-                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginTop: '6px' }}>
-                            <span className="role-badge" style={{ background: 'rgba(99, 102, 241, 0.15)', border: '1px solid rgba(99, 102, 241, 0.4)', color: '#818cf8' }}>
-                              {app.status}
-                            </span>
-                            <button className="action-btn secondary-btn" style={{ padding: '6px 14px', fontSize: '0.82rem', display: 'inline-flex', gap: '6px', alignItems: 'center', borderRadius: '12px' }} onClick={() => { setSelectedApp(app); setIsChatOpen(true); }}>
-                              <MessageSquare size={14} /> Live Chat
-                            </button>
-                            <button className="action-btn secondary-btn" style={{ padding: '6px 14px', fontSize: '0.82rem', display: 'inline-flex', gap: '6px', alignItems: 'center', borderRadius: '12px' }} onClick={() => { setSelectedApp(app); setIsContractOpen(true); }}>
-                              <FileText size={14} /> View Contract
-                            </button>
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-                          {app.status === 'APPLIED' && (
-                            <button className="btn-premium-primary" style={{ padding: '10px 20px', borderRadius: '12px', fontSize: '0.85rem' }} onClick={() => updateAppStatus(app._id, 'INTERVIEW_INVITED')}>
-                              Invite for Interview
-                            </button>
-                          )}
-                          {app.status === 'INTERVIEW_INVITED' && (
-                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                              <button className="action-btn" style={{ background: 'linear-gradient(135deg, #f59e0b, #d97706)', color: '#fff', padding: '10px 18px', borderRadius: '12px', fontSize: '0.85rem' }} onClick={() => updateAppStatus(app._id, 'TRIAL_STARTED')}>
-                                Start 3-Day Trial
-                              </button>
-                              <button className="btn-premium-primary" style={{ padding: '10px 18px', borderRadius: '12px', fontSize: '0.85rem', gap: '6px' }} onClick={() => initiateRazorpayBond(app)}>
-                                <ShieldCheck size={15} /> Direct Hire (₹{Math.round((app.jobId?.salary||0)*0.5)})
-                              </button>
-                            </div>
-                          )}
-                          {app.status === 'TRIAL_STARTED' && (
-                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                              <button className="btn-premium-primary" style={{ padding: '10px 18px', borderRadius: '12px', fontSize: '0.85rem', gap: '6px' }} onClick={() => initiateRazorpayBond(app)}>
-                                <ShieldCheck size={15} /> End Trial & Hire (₹{Math.round((app.jobId?.salary||0)*0.5)})
-                              </button>
-                              <button className="action-btn secondary-btn" style={{ color: '#f43f5e', padding: '10px 18px', borderRadius: '12px', fontSize: '0.85rem' }} onClick={() => updateAppStatus(app._id, 'REJECTED')}>
-                                Reject Candidate
-                              </button>
-                            </div>
-                          )}
-                          {app.status === 'HIRED' && (
-                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                               <button className="btn-premium-primary" style={{ background: 'linear-gradient(135deg, #10b981, #059669)', color: '#fff', padding: '10px 18px', borderRadius: '12px', fontSize: '0.85rem' }} onClick={() => resolveBond(app._id, 'COMPLETE')}>
-                                 Mark Complete
-                               </button>
-                               <button className="action-btn secondary-btn" style={{ borderColor: '#f59e0b', color: '#f59e0b', padding: '10px 18px', borderRadius: '12px', fontSize: '0.85rem' }} onClick={() => resolveBond(app._id, 'REQUEST_MUTUAL_PROVIDER')}>
-                                 Request Settlement
-                               </button>
-                               <button className="action-btn secondary-btn" style={{ borderColor: '#f43f5e', color: '#f43f5e', padding: '10px 18px', borderRadius: '12px', fontSize: '0.85rem' }} onClick={() => resolveBond(app._id, 'RESIGN')}>
-                                 Report Breach
-                               </button>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Mutual Settlement Handshake (Provider Side) */}
-                        {bond?.status === 'MUTUAL_CANCEL_REQ_SEEKER' && (
-                          <div style={{ marginTop: '16px', padding: '16px 20px', background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '16px', width: '100%' }}>
-                            <p style={{ color: '#f59e0b', fontWeight: 'bold', margin: '0 0 10px', fontSize: '0.88rem' }}>⚠️ Worker requested a Mutual Settlement</p>
-                            <button className="btn-premium-primary" style={{ background: 'linear-gradient(135deg, #f59e0b, #d97706)', color: '#fff', padding: '10px 20px', borderRadius: '12px', fontSize: '0.85rem' }} onClick={() => resolveBond(app._id, 'APPROVE_MUTUAL')}>
-                              Approve Settlement (₹{bond.mutualCancelSettlement} refund)
-                            </button>
-                          </div>
-                        )}
-                        {bond?.status === 'MUTUAL_CANCEL_REQ_PROVIDER' && (
-                          <div style={{ marginTop: '10px', width: '100%' }}>
-                            <span style={{ color: '#f59e0b', fontSize: '0.85rem', fontWeight: '600' }}>⏳ Waiting for worker to approve settlement...</span>
-                          </div>
-                        )}
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span className={`status-tag ${getStatusTagClass(app.status)}`}>
+                          {app.status.replace(/_/g, ' ')}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn-primary btn-secondary btn-sm"
+                          onClick={() => {
+                            setSelectedApp(app);
+                            setIsChatOpen(true);
+                          }}
+                        >
+                          <MessageSquare size={14} /> Messages
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-primary btn-secondary btn-sm"
+                          onClick={() => {
+                            setSelectedApp(app);
+                            setIsContractOpen(true);
+                          }}
+                        >
+                          <FileText size={14} /> Contract
+                        </button>
                       </div>
                     </div>
-                  );
-                })
-              )}
-            </div>
-          )}
 
-          {activeTab === 'transactions' && (
-            <div style={{ display: 'grid', gap: '16px' }}>
-              {bonds.length === 0 ? (
-                <div className="card" style={{ padding: '40px', textAlign: 'center', color: '#94a3b8' }}>
-                  <Wallet size={36} color="#6366f1" style={{ marginBottom: '12px', opacity: 0.8 }} />
-                  <p style={{ margin: 0, fontSize: '0.88rem' }}>No financial transactions recorded.</p>
-                </div>
-              ) : (
-                bonds.map(b => {
-                  const isRefund = b.status === 'MUTUALLY_CANCELLED';
-                  const isRecovery = b.status === 'BREACHED';
-                  
-                  return (
-                    <div key={b._id} className="card card-glow" style={{ padding: '24px 28px' }}>
-                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-                          <div style={{ flex: 1 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-                              <strong style={{ fontSize: '1.15rem', color: '#fff', fontFamily: 'Outfit' }}>Escrow Protocol #{b._id.toString().slice(-6)}</strong>
-                              {isRecovery && <span style={{ background: 'rgba(16,185,129,0.12)', color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', padding: '2px 10px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: '800' }}>Capital Recovered</span>}
-                              {isRefund && <span style={{ background: 'rgba(245,158,11,0.12)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.3)', padding: '2px 10px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: '800' }}>Partial Refund</span>}
-                            </div>
-                            <p style={{ margin: 0, fontSize: '0.85rem', color: '#94a3b8' }}>
-                               Candidate: {b.seekerId?.profile?.fullName || 'Verified Member'} • {new Date(b.createdAt).toLocaleDateString()}
-                            </p>
-                          </div>
-                          <div style={{ textAlign: 'right' }}>
-                             <div style={{ fontSize: '1.4rem', fontWeight: '800', fontFamily: 'Outfit', color: isRecovery ? '#10b981' : '#ffffff' }}>
-                                ₹{b.providerPayout > 0 ? b.providerPayout : b.providerEscrowContribution}
-                             </div>
-                             <span style={{ fontSize: '0.75rem', opacity: 0.7, fontWeight: '700', textTransform: 'uppercase', letterSpacing: '1px', color: '#94a3b8' }}>
-                                {b.status === 'ACTIVE' ? 'Escrow Pool' : b.status.replace('_', ' ')}
-                             </span>
-                          </div>
-                       </div>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                      {app.status === 'APPLIED' && (
+                        <button
+                          type="button"
+                          className="btn-primary btn-sm"
+                          onClick={() => updateAppStatus(app._id, 'INTERVIEW_INVITED')}
+                        >
+                          Invite to Interview
+                        </button>
+                      )}
+
+                      {app.status === 'INTERVIEW_INVITED' && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn-primary btn-amber btn-sm"
+                            onClick={() => updateAppStatus(app._id, 'TRIAL_STARTED')}
+                          >
+                            Start 3-Day Trial
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-primary btn-sm"
+                            disabled={payingAppId === app._id}
+                            onClick={() => initiateRazorpayBond(app)}
+                          >
+                            <ShieldCheck size={15} />
+                            {payingAppId === app._id
+                              ? 'Preparing...'
+                              : `Direct Hire (₹${depositAmount.toLocaleString()})`}
+                          </button>
+                        </>
+                      )}
+
+                      {app.status === 'TRIAL_STARTED' && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn-primary btn-sm"
+                            disabled={payingAppId === app._id}
+                            onClick={() => initiateRazorpayBond(app)}
+                          >
+                            <ShieldCheck size={15} />
+                            {payingAppId === app._id
+                              ? 'Preparing...'
+                              : `End Trial and Hire (₹${depositAmount.toLocaleString()})`}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-primary btn-danger-outline btn-sm"
+                            onClick={() => updateAppStatus(app._id, 'REJECTED')}
+                          >
+                            Reject
+                          </button>
+                        </>
+                      )}
+
+                      {app.status === 'HIRED' && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn-primary btn-sm"
+                            onClick={() => resolveBond(app._id, 'COMPLETE')}
+                          >
+                            Mark Complete
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-primary btn-amber-outline btn-sm"
+                            onClick={() => resolveBond(app._id, 'REQUEST_MUTUAL_PROVIDER')}
+                          >
+                            Request Settlement
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-primary btn-danger-outline btn-sm"
+                            onClick={() => resolveBond(app._id, 'RESIGN')}
+                          >
+                            Report Breach
+                          </button>
+                        </>
+                      )}
                     </div>
-                  );
-                })
-              )}
-            </div>
+                  </div>
+
+                  {bond?.status === 'MUTUAL_CANCEL_REQ_SEEKER' && (
+                    <div className="callout-banner callout-banner--warning" style={{ marginTop: '14px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem' }}>
+                        <AlertTriangle size={16} />
+                        <span>Worker requested a mutual settlement.</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-primary btn-amber btn-sm"
+                        onClick={() => resolveBond(app._id, 'APPROVE_MUTUAL')}
+                      >
+                        Approve Settlement (₹{Number(bond.mutualCancelSettlement || 0).toLocaleString()} refund)
+                      </button>
+                    </div>
+                  )}
+
+                  {bond?.status === 'MUTUAL_CANCEL_REQ_PROVIDER' && (
+                    <div style={{ marginTop: '12px' }}>
+                      <span className="status-tag status-tag--warning">
+                        Waiting for worker to approve mutual settlement
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })
           )}
-        </motion.div>
-      </AnimatePresence>
-      {/* Modals */}
-      <ChatModal 
-        isOpen={isChatOpen} 
-        onClose={() => setIsChatOpen(false)} 
-        user={user} 
-        recipientName={selectedApp?.seekerId?.profile?.fullName || selectedApp?.seekerId?.email || 'Candidate'} 
-        socket={socket} 
-        roomName={`room_${selectedApp?._id}`} 
+        </div>
+      )}
+
+      {activeTab === 'transactions' && (
+        <div style={{ display: 'grid', gap: '12px' }}>
+          {bonds.length === 0 ? (
+            <div className="state-panel">
+              <Wallet size={28} style={{ marginBottom: '10px', color: 'var(--text-muted)' }} />
+              <p style={{ margin: 0, fontSize: '0.9rem' }}>No escrow transactions recorded yet.</p>
+            </div>
+          ) : (
+            bonds.map((b) => {
+              const isRefund = b.status === 'MUTUALLY_CANCELLED';
+              const isRecovery = b.status === 'BREACHED';
+
+              return (
+                <div key={b._id} className="surface-panel" style={{ padding: '18px 22px' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '14px',
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '4px' }}>
+                        <strong className="mono-num" style={{ fontSize: '1rem' }}>
+                          Bond #{b._id.toString().slice(-6).toUpperCase()}
+                        </strong>
+                        {isRecovery && <span className="status-tag status-tag--success">Breach Recovery</span>}
+                        {isRefund && <span className="status-tag status-tag--warning">Mutual Refund</span>}
+                      </div>
+                      <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                        Candidate: {b.seekerId?.profile?.fullName || b.seekerId?.email || 'Worker'} |{' '}
+                        {new Date(b.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+
+                    <div style={{ textAlign: 'right' }}>
+                      <div
+                        className="mono-num"
+                        style={{
+                          fontSize: '1.2rem',
+                          fontWeight: 700,
+                          color: isRecovery ? 'var(--status-success)' : 'var(--text-primary)',
+                        }}
+                      >
+                        ₹{(b.providerPayout > 0 ? b.providerPayout : b.providerEscrowContribution).toLocaleString()}
+                      </div>
+                      <span style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                        {b.status === 'ACTIVE' ? 'Escrow Active' : b.status.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      <ChatModal
+        isOpen={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+        user={user}
+        recipientName={selectedApp?.seekerId?.profile?.fullName || selectedApp?.seekerId?.email || 'Candidate'}
+        socket={socket}
+        roomName={`room_${selectedApp?._id}`}
       />
 
-      <ContractModal 
-        isOpen={isContractOpen} 
-        onClose={() => setIsContractOpen(false)} 
-        app={selectedApp} 
-        bond={selectedApp ? bondMap[selectedApp._id?.toString()] : null} 
+      <ContractModal
+        isOpen={isContractOpen}
+        onClose={() => setIsContractOpen(false)}
+        app={selectedApp}
+        bond={selectedApp ? bondMap[selectedApp._id?.toString()] : null}
       />
     </div>
   );
 };
 
 export default ProviderDashboard;
-

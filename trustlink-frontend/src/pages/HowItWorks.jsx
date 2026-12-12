@@ -1,92 +1,120 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Zap, Lock, Award, Info, Scale, ShieldCheck } from 'lucide-react';
-import { motion } from 'framer-motion';
-import '../MainDashboard.css';
+import { Lock, RefreshCw, Scale, ShieldCheck, ArrowRight } from 'lucide-react';
+import PublicLayout from '../components/PublicLayout';
 
-const HowItWorks = () => {
+const HowItWorks = ({ user }) => {
   const navigate = useNavigate();
 
   return (
-    <div className="dashboard-container" style={{minHeight: '100vh'}}>
-       <header className="dashboard-header">
-        <button onClick={() => navigate(-1)} className="action-btn secondary-btn">
-           <ArrowLeft size={16}/> Back
-        </button>
-        <h2>The Trust Protocol</h2>
-      </header>
+    <PublicLayout user={user}>
+      <section style={{ padding: '48px 0 64px' }}>
+        <div className="container-narrow">
+          <div style={{ marginBottom: '32px' }}>
+            <span className="status-tag status-tag--teal" style={{ marginBottom: '12px' }}>
+              Protocol Specification
+            </span>
+            <h1 style={{ fontSize: '2.2rem', fontWeight: 800, letterSpacing: '-0.025em', margin: '0 0 10px' }}>
+              How TrustLink Bonds Work
+            </h1>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '1rem', lineHeight: 1.6 }}>
+              TrustLink structures hiring around explicit commitments from both the employer and the worker, recorded in a shared escrow ledger.
+            </p>
+          </div>
 
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} 
-        className="dashboard-content"
-      >
-        <div className="card" style={{padding: '50px', marginBottom: '40px'}}>
-          <h2 style={{fontSize: '2.2rem', marginBottom: '40px'}}>Secure. Gamified. Guaranteed.</h2>
-          
-          <div style={{display: 'flex', flexDirection: 'column', gap: '30px'}}>
-            <div className="card" style={{padding: '30px', background: 'rgba(99, 102, 241, 0.05)', borderLeft: '5px solid var(--accent-blue)'}}>
-              <div style={{display: 'flex', gap: '20px', alignItems: 'flex-start'}}>
-                <div style={{background: 'var(--accent-blue)', padding: '12px', borderRadius: '12px'}}><Lock color="#fff" size={24}/></div>
-                <div>
-                  <h3 style={{margin: '0 0 10px'}}>1. The Escrow Handshake</h3>
-                  <p style={{margin: 0, color: 'var(--text-secondary)', lineHeight: '1.6'}}>When a Provider hires a Worker, both parties deposit a "Trust Token" into a secure escrow. This ensures a symmetrical commitment from day one.</p>
-                </div>
+          <div className="surface-panel" style={{ marginBottom: '32px' }}>
+            <div style={{ padding: '24px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
+              <div className="brand-mark" style={{ background: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}>
+                <Lock size={18} />
               </div>
-            </div>
-            
-            <div className="card" style={{padding: '30px', background: 'rgba(16, 185, 129, 0.05)', borderLeft: '5px solid #10b981'}}>
-              <div style={{display: 'flex', gap: '20px', alignItems: 'flex-start'}}>
-                <div style={{background: '#10b981', padding: '12px', borderRadius: '12px'}}><Zap color="#fff" size={24}/></div>
-                <div>
-                  <h3 style={{margin: '0 0 10px'}}>2. Active Bond Lifecycle</h3>
-                  <p style={{margin: 0, color: 'var(--text-secondary)', lineHeight: '1.6'}}>Monitoring real-time engagement ensures that neither party can unilaterally breach the trust without a protocol-defined settlement.</p>
-                </div>
+              <div>
+                <h2 style={{ margin: '0 0 6px', fontSize: '1.1rem', fontWeight: 700 }}>
+                  1. Equal Escrow Handshake (50% Each)
+                </h2>
+                <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem', lineHeight: 1.6 }}>
+                  When a provider decides to hire after an interview or 3-day trial, the provider deposits 50% of one month salary via Razorpay to generate the bond. The seeker then deposits an equal 50% token to activate the bond and transition the application to Hired.
+                </p>
               </div>
             </div>
 
-            <div className="card" style={{padding: '30px', background: 'rgba(139, 92, 246, 0.05)', borderLeft: '5px solid #8b5cf6'}}>
-              <div style={{display: 'flex', gap: '20px', alignItems: 'flex-start'}}>
-                <div style={{background: '#8b5cf6', padding: '12px', borderRadius: '12px'}}><Award color="#fff" size={24}/></div>
-                <div>
-                  <h3 style={{margin: '0 0 10px'}}>3. Gamified Payouts</h3>
-                  <p style={{margin: 0, color: 'var(--text-secondary)', lineHeight: '1.6'}}>Upon successful completion, the Worker receives a 1.8x ROI on their deposit as a reward for professional reliability.</p>
-                </div>
+            <div style={{ padding: '24px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
+              <div className="brand-mark" style={{ background: 'var(--status-info-bg)', color: 'var(--status-info)' }}>
+                <ShieldCheck size={18} />
+              </div>
+              <div>
+                <h2 style={{ margin: '0 0 6px', fontSize: '1.1rem', fontWeight: 700 }}>
+                  2. Active Tenure and Automatic Cleanup
+                </h2>
+                <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem', lineHeight: 1.6 }}>
+                  Once the seeker completes their deposit, all other pending applications from that seeker are automatically cancelled so providers do not hold positions open for a worker who has already committed elsewhere.
+                </p>
+              </div>
+            </div>
+
+            <div style={{ padding: '24px', display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
+              <div className="brand-mark" style={{ background: 'var(--status-success-bg)', color: 'var(--status-success)' }}>
+                <RefreshCw size={18} />
+              </div>
+              <div>
+                <h2 style={{ margin: '0 0 6px', fontSize: '1.1rem', fontWeight: 700 }}>
+                  3. Bond Renewal and Trust Score Updates
+                </h2>
+                <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem', lineHeight: 1.6 }}>
+                  Providers can renew an active bond by 3 months from their profile settings. Each renewal extends the end date and increases the seeker trust score (capped at 100). Completed or settled contracts can also be rated across five criteria in Work History.
+                </p>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* POLICIES SECTION */}
-        <div className="card" style={{padding: '50px'}}>
-          <h2 style={{fontSize: '2rem', marginBottom: '30px', display: 'flex', alignItems: 'center', gap: '15px'}}>
-            <Scale color="var(--accent-blue)" size={32}/> Platform Policies
+          <h2 style={{ fontSize: '1.4rem', fontWeight: 800, margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Scale size={20} color="var(--accent-primary)" /> Settlement Policies
           </h2>
-          
-          <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '25px'}}>
-            <div style={{padding: '25px', background: 'rgba(255,255,255,0.02)', borderRadius: '20px', border: '1px solid var(--border-color)'}}>
-              <h4 style={{display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px'}}><ShieldCheck size={18} color="#10b981"/> Completion Policy</h4>
-              <p style={{fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.6'}}>
-                <strong>1.8x Payout:</strong> If a bond matures successfully, the worker receives their original deposit + a bonus equal to 80% of the deposit amount. This is funded by the provider's escrow and system-wide trust pool.
+
+          <div className="grid-3">
+            <div className="surface-panel" style={{ padding: '20px' }}>
+              <span className="status-tag status-tag--success" style={{ marginBottom: '12px' }}>
+                Completion
+              </span>
+              <h3 style={{ margin: '0 0 8px', fontSize: '1rem', fontWeight: 700 }}>1.8x Seeker Payout</h3>
+              <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                Upon completion, the worker receives 1.8x their initial deposit from the combined escrow pool, and the remainder returns to the provider.
               </p>
             </div>
 
-            <div style={{padding: '25px', background: 'rgba(255,255,255,0.02)', borderRadius: '20px', border: '1px solid var(--border-color)'}}>
-              <h4 style={{display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px'}}><Info size={18} color="var(--warning)"/> Mutual Settlement</h4>
-              <p style={{fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.6'}}>
-                <strong>0.8x Refund:</strong> If both parties agree to part ways before bond maturity, the system initiates a "Mutual Settlement." Both parties receive an 80% refund of their deposits, with 20% retained as a system liquidity fee.
+            <div className="surface-panel" style={{ padding: '20px' }}>
+              <span className="status-tag status-tag--warning" style={{ marginBottom: '12px' }}>
+                Mutual Exit
+              </span>
+              <h3 style={{ margin: '0 0 8px', fontSize: '1rem', fontWeight: 700 }}>0.8x Refund Each</h3>
+              <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                If one party requests mutual settlement and the other party approves, each receives 80% of their original deposit, with 20% retained as a platform fee.
               </p>
             </div>
 
-            <div style={{padding: '25px', background: 'rgba(255,255,255,0.02)', borderRadius: '20px', border: '1px solid var(--border-color)'}}>
-              <h4 style={{display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px'}}><Zap size={18} color="#ef4444"/> Breach Policy</h4>
-              <p style={{fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.6'}}>
-                <strong>Zero Refund:</strong> In the event of a verified breach or unprofessional termination, the breaching party forfeits their entire deposit. The funds are used to compensate the wronged party.
+            <div className="surface-panel" style={{ padding: '20px' }}>
+              <span className="status-tag status-tag--danger" style={{ marginBottom: '12px' }}>
+                Breach
+              </span>
+              <h3 style={{ margin: '0 0 8px', fontSize: '1rem', fontWeight: 700 }}>Forfeiture and Review</h3>
+              <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                Reported breaches route 1.8x of the provider deposit to the employer. Disputed cases can be inspected and adjusted by an operations administrator.
               </p>
             </div>
           </div>
+
+          <div style={{ marginTop: '32px' }}>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => navigate(user ? '/dashboard' : '/login')}
+            >
+              {user ? 'Return to Dashboard' : 'Sign In to Get Started'}
+              <ArrowRight size={16} />
+            </button>
+          </div>
         </div>
-      </motion.div>
-    </div>
+      </section>
+    </PublicLayout>
   );
 };
 

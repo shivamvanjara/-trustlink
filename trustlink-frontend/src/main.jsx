@@ -1,24 +1,42 @@
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
-import App from './App.jsx'
-import { Toaster } from 'react-hot-toast'
-
-console.log("1. Main.jsx has started!");
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
+import App from './App.jsx';
 
 const rootElement = document.getElementById('root');
-console.log("2. Root element found:", rootElement);
 
 if (rootElement) {
   ReactDOM.createRoot(rootElement).render(
     <React.StrictMode>
       <BrowserRouter>
         <App />
-        <Toaster position="top-right" />
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            style: {
+              background: '#141A1F',
+              color: '#F5F4EF',
+              border: '1px solid #2A343D',
+              borderRadius: '6px',
+              fontSize: '0.875rem',
+              fontFamily: "'Plus Jakarta Sans', sans-serif",
+            },
+            success: {
+              iconTheme: {
+                primary: '#16A34A',
+                secondary: '#FFFFFF',
+              },
+            },
+            error: {
+              iconTheme: {
+                primary: '#DC2626',
+                secondary: '#FFFFFF',
+              },
+            },
+          }}
+        />
       </BrowserRouter>
     </React.StrictMode>
   );
-  console.log("3. Render command sent!");
-} else {
-  console.error("ERROR: Could not find the 'root' div!");
 }
