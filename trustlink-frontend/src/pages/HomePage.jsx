@@ -82,6 +82,7 @@ const HomePage = ({ user }) => {
             </p>
 
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '28px' }}>
+              <a href="/demo" className="btn-primary btn-lg">Explore demo · No login ↗</a>
               <button
                 type="button"
                 className="btn-primary btn-lg"

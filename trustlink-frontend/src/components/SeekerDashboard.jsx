@@ -1,3 +1,4 @@
+import { recommend } from '../utils/recommend';
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
@@ -220,39 +221,10 @@ const SeekerDashboard = ({ user, socket, onNavigateTab }) => {
     }
   };
 
-  const calculateMatchScore = (job) => {
-    const userSkills = user?.profile?.skills || [];
-    const userCity = (user?.profile?.city || '').toLowerCase();
-    const jobCity = (job?.city || '').toLowerCase();
-    const jobTitle = (job?.title || '').toLowerCase();
-    const jobSkills = Array.isArray(job?.requiredSkills)
-      ? job.requiredSkills.map((s) => s.toLowerCase())
-      : [];
-
-    let score = 40;
-    if (userCity && jobCity && (userCity.includes(jobCity) || jobCity.includes(userCity))) {
-      score += 30;
-    }
-
-    const hasSkillMatch = userSkills.some((s) => {
-      const lowerS = s.toLowerCase();
-      return (
-        jobTitle.includes(lowerS) ||
-        jobSkills.some((js) => js.includes(lowerS) || lowerS.includes(js))
-      );
-    });
-
-    if (hasSkillMatch) {
-      score += 29;
-    }
-
-    return Math.min(99, score);
-  };
-
-  const visibleJobs = nearbyJobs
-    .filter((job) => !cancelledJobIds.has(job._id?.toString()))
-    .map((job) => ({ ...job, matchScore: calculateMatchScore(job) }))
-    .sort((a, b) => b.matchScore - a.matchScore);
+  const visibleJobs = recommend(
+    nearbyJobs.filter(job => !cancelledJobIds.has(job._id?.toString())),
+    user?.profile
+  );
 
   const totalPayoutRecv = bonds.reduce((sum, b) => sum + (b.seekerPayout || 0), 0);
   const totalInvestment = bonds.reduce(
@@ -328,7 +300,7 @@ const SeekerDashboard = ({ user, socket, onNavigateTab }) => {
             </div>
           )}
 
-          {/* Filter Bar */}
+          <p style={{fontSize:14,marginBottom:12}}>Recommended jobs · Ranked by skill and title similarity (TF-IDF), with a 15% weight for your city when set. Scores describe profile fit, not hiring odds.</p>
           <div className="surface-panel" style={{ padding: '18px 20px', marginBottom: '20px' }}>
             <form
               onSubmit={(e) => {
@@ -438,9 +410,10 @@ const SeekerDashboard = ({ user, socket, onNavigateTab }) => {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '8px' }}>
                           <h3 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 700 }}>{job.title}</h3>
                           <span className={`status-tag ${job.matchScore >= 70 ? 'status-tag--teal' : ''}`}>
-                            <span className="mono-num">{job.matchScore}%</span> Skill &amp; City Match
+                            <span className="mono-num">{job.matchScore}%</span> Profile match
                           </span>
                         </div>
+                        <p style={{fontSize: 14, marginBottom: 12}}>{job.matchReason}</p>
 
                         <div
                           style={{

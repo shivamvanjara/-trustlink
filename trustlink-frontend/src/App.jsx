@@ -1,3 +1,4 @@
+import Demo from './pages/Demo';
 import React, { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
 import { Routes, Route, Navigate } from 'react-router-dom';
@@ -35,6 +36,7 @@ function App() {
 
   return (
     <Routes>
+      <Route path="/demo" element={<Demo />} />
       <Route path="/" element={<HomePage user={user} />} />
       <Route
         path="/login"
